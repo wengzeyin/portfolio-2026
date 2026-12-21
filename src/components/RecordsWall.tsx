@@ -1,9 +1,33 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, useMotionValue, useSpring } from 'framer-motion';
 import { ArrowUpRight } from 'lucide-react';
 import { VINYL_RECORDS, type VinylRecord } from '../data/records';
+import { PROJECTS } from '../data/projects';
 import { RecordFocusOverlay } from './RecordFocusOverlay';
 import { soundEngine } from '../utils/soundEngine';
+
+const prefetchedProjects = new Set<string>();
+function prefetchProjectTopSlides(projectId: string) {
+  if (prefetchedProjects.has(projectId)) return;
+  prefetchedProjects.add(projectId);
+  const proj = PROJECTS.find((p) => p.id === projectId);
+  if (!proj) return;
+  // Gently warm browser cache for the first 3 full-width slides + first 8 sidebar thumbs
+  proj.slides.slice(0, 3).forEach((s) => {
+    if (s.imgSrc) {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = s.imgSrc;
+    }
+  });
+  proj.slides.slice(0, 8).forEach((s) => {
+    if (s.thumb) {
+      const t = new Image();
+      t.decoding = 'async';
+      t.src = s.thumb;
+    }
+  });
+}
 
 interface RecordsWallProps {
   isNight: boolean;
@@ -44,7 +68,7 @@ function StudioGalleryLamp({
       initial={animateIntro ? { opacity: 0, y: -18 } : false}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.45, ease: EASE_EXPO }}
-      className="relative mx-auto mb-12 flex w-full max-w-[446px] flex-col items-center select-none sm:mb-[56px]"
+      className="relative mx-auto mb-12 flex w-full max-w-[540px] flex-col items-center select-none sm:mb-[58px]"
     >
       {/* Warm 2700K downward gallery wash cast onto the pegboard in Night Mode */}
       <div
@@ -93,7 +117,7 @@ function StudioGalleryLamp({
           {/* Razor-sharp Retina laser-engraved 1YIN RECORDS typography on anodized aluminum */}
           <span
             aria-hidden="true"
-            className="font-mono-tech pointer-events-none absolute left-[4.4%] top-[14.5%] z-10 text-[10.5px] font-semibold tracking-[0.2em] transition-colors duration-700 sm:text-[11px]"
+            className="font-mono-tech pointer-events-none absolute left-[4.4%] top-[14%] z-10 text-[11.5px] font-semibold tracking-[0.2em] transition-colors duration-700 sm:text-[13px]"
             style={{
               color: isNight ? 'rgba(30, 34, 40, 0.92)' : 'rgba(42, 46, 54, 0.86)',
               textShadow: isNight
@@ -249,7 +273,7 @@ function ShelfVinylItem({
       className="relative flex items-end justify-center pb-[1px]"
       style={{ perspective: '950px' }}
     >
-      <div className="relative w-full max-w-[198px] pr-[30px] sm:pr-[32px]">
+      <div className="relative w-full max-w-[min(266px,29vh)] pr-[36px] sm:pr-[40px]">
         {/* Real HD Physical 12" LP Vinyl Disc Peeking Out Right (Draggable!) */}
         <motion.div
           drag="x"
@@ -389,7 +413,7 @@ function PegboardSkateboard({
         src="assets/prop-skateboard.webp"
         alt="无字原木迷你滑板"
         draggable={false}
-        className="h-[132px] w-auto object-contain transition-[filter] duration-700 xl:h-[144px]"
+        className="h-[154px] w-auto object-contain transition-[filter] duration-700 xl:h-[176px]"
         style={{
           filter: isNight
             ? 'brightness(0.9) drop-shadow(0 16px 22px rgba(0,0,0,0.7))'
@@ -455,7 +479,7 @@ function PegboardBadge({
             src="assets/prop-badge.webp"
             alt="翁泽吟 UI/UX 设计师工牌"
             draggable={false}
-            className="h-[196px] w-auto object-contain transition-[filter] duration-700 xl:h-[212px]"
+            className="h-[234px] w-auto object-contain transition-[filter] duration-700 xl:h-[262px]"
             style={{
               filter: isNight
                 ? 'brightness(0.86) contrast(1.04) drop-shadow(0 18px 24px rgba(0,0,0,0.72))'
@@ -525,7 +549,7 @@ function PegboardKeychain({
           src="assets/prop-keychain.webp"
           alt="1YIN Figma & Codex 金属钥匙串"
           draggable={false}
-          className="h-[206px] w-auto object-contain transition-[filter] duration-700 xl:h-[224px]"
+          className="h-[244px] w-auto object-contain transition-[filter] duration-700 xl:h-[276px]"
           style={{
             filter: isNight
               ? 'brightness(0.9) contrast(1.06) drop-shadow(0 20px 26px rgba(0,0,0,0.74))'
@@ -577,6 +601,11 @@ export function RecordsWall({
     setAmbientLit(false);
   }, [isNight]);
 
+  const handleHoverRecord = useCallback((rec: VinylRecord) => {
+    setActiveRecord(rec);
+    prefetchProjectTopSlides(rec.id);
+  }, []);
+
   const handleToggleLamp = () => {
     soundEngine.playSwitchClick(!isNight);
     onToggleNight();
@@ -624,8 +653,8 @@ export function RecordsWall({
         }}
       />
 
-      {/* Cohesive, Tightly Grouped ~85% Centered Wall Stage (Zero viewport-edge scattering!) */}
-      <div className="relative z-10 mx-auto flex w-full max-w-[1030px] flex-1 flex-col items-center justify-center px-5 pb-10 pt-[72px] sm:px-8">
+      {/* Cohesive, Generously Proportioned Centered Wall Stage */}
+      <div className="relative z-10 mx-auto flex w-full max-w-[1320px] flex-1 flex-col items-center justify-center px-5 pb-10 pt-[70px] sm:px-8">
         {/* Centered CNC Gallery Lamp + Attached Hanging Pull-Ring Switch */}
         <StudioGalleryLamp
           isNight={isNight}
@@ -635,9 +664,9 @@ export function RecordsWall({
         />
 
         {/* Tight 3-Column Museum Wall Composition: Left Props | 2-Tier Square Vinyl Rack | Right Keychain */}
-        <div className="grid w-full grid-cols-1 items-center gap-6 lg:grid-cols-[124px_minmax(0,700px)_124px] lg:justify-center lg:gap-6 xl:gap-8">
+        <div className="grid w-full grid-cols-1 items-center gap-6 lg:grid-cols-[152px_minmax(0,860px)_152px] lg:justify-center lg:gap-7 xl:grid-cols-[168px_minmax(0,920px)_168px] xl:gap-9">
           {/* Left Pegboard Column: Compact Maple Skateboard + Shortened Hanging Frosted PVC Badge */}
-          <div className="hidden flex-col items-center justify-between gap-8 lg:flex">
+          <div className="hidden flex-col items-center justify-between gap-9 lg:flex">
             <PegboardSkateboard isNight={isNight} animateIntro={animateIntro} />
             <PegboardBadge
               isNight={isNight}
@@ -647,14 +676,14 @@ export function RecordsWall({
           </div>
 
           {/* Centerpiece: Two-Tier Real Studio Brushed-Aluminum Square Vinyl Record Rack */}
-          <div className="w-full space-y-8 sm:space-y-9">
+          <div className="w-full space-y-9 sm:space-y-10">
             {[
               { rows: topRow, railLit: topRailLit, offset: 0 },
               { rows: bottomRow, railLit: bottomRailLit, offset: 3 }
             ].map((tier, tierIdx) => (
               <div key={tierIdx} className="relative">
                 {/* 3 True-Color Square Vinyl Sleeves + Real HD Physical LP Discs */}
-                <div className="grid grid-cols-1 gap-6 px-3 sm:grid-cols-3 sm:gap-5 sm:px-6">
+                <div className="grid grid-cols-1 gap-6 px-3 sm:grid-cols-3 sm:gap-6 sm:px-7">
                   {tier.rows.map((rec, i) => (
                     <ShelfVinylItem
                       key={rec.id}
@@ -663,9 +692,10 @@ export function RecordsWall({
                       isNight={isNight}
                       animateIntro={animateIntro}
                       isActive={activeRecord.id === rec.id}
-                      onHover={setActiveRecord}
+                      onHover={handleHoverRecord}
                       onSelect={(r) => {
                         setActiveRecord(r);
+                        prefetchProjectTopSlides(r.id);
                         setFocusedRecord(r);
                       }}
                     />

@@ -69,7 +69,14 @@ export function RecordFocusOverlay({
     });
   };
 
-  const flickDisc = () => {
+  const handleVinylClick = () => {
+    if (!record) return;
+    if (discOut) {
+      // 2nd click on the vinyl disc directly enters the project detail page!
+      onClose();
+      onOpenProject(record.id);
+      return;
+    }
     soundEngine.playVinylSpin();
     setDiscOut(true);
     setDiscSpinAngle((a) => a + 420);
@@ -118,9 +125,9 @@ export function RecordFocusOverlay({
             {/* Sliding & Spinnable HD Physical 12" LP Vinyl Disc */}
             <motion.button
               type="button"
-              onClick={flickDisc}
-              title="点击或拨动旋转黑胶"
-              aria-label="拨动黑胶唱片"
+              onClick={handleVinylClick}
+              title={discOut ? '再次点击直接进入项目详情' : '点击抽出旋转黑胶，再次点击进入项目'}
+              aria-label={discOut ? '进入项目详情' : '抽出并旋转黑胶唱片'}
               animate={{
                 x: discOut ? '48%' : '24%',
                 rotate: discSpinAngle
@@ -171,8 +178,14 @@ export function RecordFocusOverlay({
               onPointerUp={(e) => {
                 if (dragStartX.current !== null) {
                   const dx = e.clientX - dragStartX.current;
-                  if (Math.abs(dx) > 55) toggleFlip();
                   dragStartX.current = null;
+                  if (Math.abs(dx) > 45) {
+                    toggleFlip();
+                  } else if (!flipped && Math.abs(dx) < 10 && record) {
+                    // Direct 2nd click on the focused front cover enters project details immediately
+                    onClose();
+                    onOpenProject(record.id);
+                  }
                 }
               }}
               style={{
@@ -190,10 +203,11 @@ export function RecordFocusOverlay({
                 style={{ transformStyle: 'preserve-3d' }}
                 className="relative aspect-square w-full"
               >
-                {/* FRONT FACE: 100% Original Uncropped Project Cover */}
+                {/* FRONT FACE: 100% Original Uncropped Project Cover (Click directly enters project) */}
                 <div
                   style={{ backfaceVisibility: 'hidden' }}
-                  className="absolute inset-0 overflow-hidden rounded-[16px] bg-[#141619] shadow-[0_32px_80px_-18px_rgba(0,0,0,0.85)] ring-1 ring-white/15"
+                  title="点击封面直接进入项目详情 · 左右拖动翻面"
+                  className="absolute inset-0 cursor-pointer overflow-hidden rounded-[16px] bg-[#141619] shadow-[0_32px_80px_-18px_rgba(0,0,0,0.85)] ring-1 ring-white/15"
                 >
                   <img
                     src={record.coverSrc}
@@ -278,8 +292,8 @@ export function RecordFocusOverlay({
             onClick={(e) => e.stopPropagation()}
             className="mt-8 flex flex-col items-center gap-3 text-center"
           >
-            <p className="text-[12px] text-white/48">
-              左右拖动翻面看曲目表 · 点击黑胶抽出旋转 · 点击空白处放回架上
+            <p className="text-[12px] text-white/52">
+              再次点击封面或黑胶直接进入项目 · 左右拖动翻面看曲目表 · 点击空白处放回架上
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2.5">
               <button

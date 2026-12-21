@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import Lenis from 'lenis';
 import {
   ArrowLeft,
   ArrowRight,
@@ -26,42 +25,62 @@ interface CaseStudyReaderProps {
   onSwitchProject: (id: string) => void;
 }
 
-function SlideVideo({
+/**
+ * Truly lazy video: shows tiny WebP poster immediately and ONLY attaches src / loads MP4
+ * when within 320px of the viewport — preventing 25MB+ concurrent video downloads on page open!
+ */
+const SlideVideo = memo(function SlideVideo({
   slide,
   motionPaused
 }: {
   slide: ProjectSlide;
   motionPaused: boolean;
 }) {
+  const wrapRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [shouldLoad, setShouldLoad] = useState(false);
   const [inView, setInView] = useState(false);
 
   useEffect(() => {
-    const el = videoRef.current;
+    const el = wrapRef.current;
     if (!el) return;
-    const io = new IntersectionObserver(
-      ([entry]) => setInView(entry.isIntersecting),
-      { rootMargin: '160px 0px' }
+    const ioLoad = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setShouldLoad(true);
+          ioLoad.disconnect();
+        }
+      },
+      { rootMargin: '360px 0px' }
     );
-    io.observe(el);
-    return () => io.disconnect();
+    const ioPlay = new IntersectionObserver(
+      ([entry]) => setInView(entry.isIntersecting),
+      { rootMargin: '120px 0px' }
+    );
+    ioLoad.observe(el);
+    ioPlay.observe(el);
+    return () => {
+      ioLoad.disconnect();
+      ioPlay.disconnect();
+    };
   }, []);
 
   useEffect(() => {
     const el = videoRef.current;
-    if (!el) return;
+    if (!el || !shouldLoad) return;
     if (inView && !motionPaused) {
       el.play().catch(() => {});
     } else {
       el.pause();
     }
-  }, [inView, motionPaused]);
+  }, [inView, motionPaused, shouldLoad]);
 
   if (!slide.videoSrc) return null;
 
   if (slide.videoMode === 'phone-overlay') {
     return (
       <div
+        ref={wrapRef}
         className="pointer-events-none absolute overflow-hidden"
         style={{
           left: '72.6268%',
@@ -73,12 +92,12 @@ function SlideVideo({
       >
         <video
           ref={videoRef}
-          src={slide.videoSrc}
+          src={shouldLoad ? slide.videoSrc : undefined}
           poster={slide.videoPoster ?? undefined}
           muted
           loop
           playsInline
-          preload="metadata"
+          preload={shouldLoad ? 'auto' : 'none'}
           className="h-full w-full object-cover"
         />
         <div
@@ -91,20 +110,22 @@ function SlideVideo({
   }
 
   return (
-    <video
-      ref={videoRef}
-      src={slide.videoSrc}
-      poster={slide.videoPoster ?? undefined}
-      muted
-      loop
-      playsInline
-      preload="metadata"
-      className="block h-full w-full object-cover"
-    />
+    <div ref={wrapRef} className="h-full w-full">
+      <video
+        ref={videoRef}
+        src={shouldLoad ? slide.videoSrc : undefined}
+        poster={slide.videoPoster ?? undefined}
+        muted
+        loop
+        playsInline
+        preload={shouldLoad ? 'auto' : 'none'}
+        className="block h-full w-full object-cover"
+      />
+    </div>
   );
-}
+});
 
-function InlineSliceVideo({
+const InlineSliceVideo = memo(function InlineSliceVideo({
   src,
   poster,
   motionPaused
@@ -113,48 +134,66 @@ function InlineSliceVideo({
   poster?: string;
   motionPaused: boolean;
 }) {
+  const wrapRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [shouldLoad, setShouldLoad] = useState(false);
   const [inView, setInView] = useState(false);
 
   useEffect(() => {
-    const el = videoRef.current;
+    const el = wrapRef.current;
     if (!el) return;
-    const io = new IntersectionObserver(
-      ([entry]) => setInView(entry.isIntersecting),
-      { rootMargin: '160px 0px' }
+    const ioLoad = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setShouldLoad(true);
+          ioLoad.disconnect();
+        }
+      },
+      { rootMargin: '360px 0px' }
     );
-    io.observe(el);
-    return () => io.disconnect();
+    const ioPlay = new IntersectionObserver(
+      ([entry]) => setInView(entry.isIntersecting),
+      { rootMargin: '120px 0px' }
+    );
+    ioLoad.observe(el);
+    ioPlay.observe(el);
+    return () => {
+      ioLoad.disconnect();
+      ioPlay.disconnect();
+    };
   }, []);
 
   useEffect(() => {
     const el = videoRef.current;
-    if (!el) return;
+    if (!el || !shouldLoad) return;
     if (inView && !motionPaused) el.play().catch(() => {});
     else el.pause();
-  }, [inView, motionPaused]);
+  }, [inView, motionPaused, shouldLoad]);
 
   return (
-    <video
-      ref={videoRef}
-      src={src}
-      poster={poster}
-      muted
-      loop
-      playsInline
-      preload="metadata"
-      className="block h-full w-full object-cover"
-    />
+    <div ref={wrapRef} className="h-full w-full">
+      <video
+        ref={videoRef}
+        src={shouldLoad ? src : undefined}
+        poster={poster}
+        muted
+        loop
+        playsInline
+        preload={shouldLoad ? 'auto' : 'none'}
+        className="block h-full w-full object-cover"
+      />
+    </div>
   );
-}
+});
 
 /**
- * Rock-solid, zero-jitter full-width slide:
+ * Memoized, compositor-friendly full-width slide:
  * - Preserves 100% original image width & exact uncropped pixels
- * - Zero per-frame useScroll Y-transform fighting Lenis (eliminates scroll stutter completely)
+ * - Uses `content-visibility: auto` so offscreen slides skip layout/paint work completely
+ * - Shows tiny thumb instantly as background placeholder while full WebP decodes async
  * - Zero extra text inserted over or between slides
  */
-function CaseSlide({
+const CaseSlide = memo(function CaseSlide({
   slide,
   motionPaused,
   registerRef,
@@ -165,15 +204,29 @@ function CaseSlide({
   registerRef: (id: string, el: HTMLElement | null) => void;
   onZoom: (slide: ProjectSlide) => void;
 }) {
+  const isInitialSlide = slide.index <= 1;
+
   return (
     <section
       data-slide-id={slide.id}
       ref={(el) => registerRef(slide.id, el)}
       className="relative w-full"
+      style={
+        isInitialSlide
+          ? undefined
+          : ({
+              contentVisibility: 'auto',
+              containIntrinsicSize: 'auto 760px'
+            } as React.CSSProperties)
+      }
     >
       <div
         style={{
-          aspectRatio: slide.compositeSlices ? undefined : slide.aspectRatio
+          aspectRatio: slide.compositeSlices ? undefined : slide.aspectRatio,
+          backgroundImage:
+            !slide.compositeSlices && slide.thumb ? `url("${slide.thumb}")` : undefined,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center'
         }}
         className="group relative w-full bg-[#111413]"
       >
@@ -209,8 +262,9 @@ function CaseSlide({
                 srcSet={slide.imgSrcSet ?? undefined}
                 sizes="100vw"
                 alt={slide.title}
-                loading={slide.index <= 2 ? 'eager' : 'lazy'}
+                loading={isInitialSlide ? 'eager' : 'lazy'}
                 decoding="async"
+                fetchPriority={isInitialSlide ? 'high' : 'low'}
                 className="block h-full w-full object-contain"
               />
             )}
@@ -235,7 +289,7 @@ function CaseSlide({
       </div>
     </section>
   );
-}
+});
 
 export function CaseStudyReader({
   project,
@@ -245,8 +299,9 @@ export function CaseStudyReader({
   onSwitchProject
 }: CaseStudyReaderProps) {
   const scrollWrapRef = useRef<HTMLDivElement | null>(null);
-  const scrollContentRef = useRef<HTMLDivElement | null>(null);
-  const lenisRef = useRef<Lenis | null>(null);
+  const railNavRef = useRef<HTMLElement | null>(null);
+  const progressBarRef = useRef<HTMLDivElement | null>(null);
+  const progressTextRef = useRef<HTMLSpanElement | null>(null);
   const slideRefs = useRef<Record<string, HTMLElement | null>>({});
   const tileRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
@@ -257,7 +312,6 @@ export function CaseStudyReader({
   const [widthMenuOpen, setWidthMenuOpen] = useState(false);
   const [motionPaused, setMotionPaused] = useState(false);
   const [activeSlideId, setActiveSlideId] = useState(project.slides[0]?.id ?? '');
-  const [scrollProgress, setScrollProgress] = useState(0);
   const [zoomedSlide, setZoomedSlide] = useState<ProjectSlide | null>(null);
   const [pageWidthPct, setPageWidthPct] = useState<number | null>(() => {
     try {
@@ -303,46 +357,34 @@ export function CaseStudyReader({
     }
   }, []);
 
+  // Pure native compositor-threaded scrolling + zero React re-renders during scroll!
   useEffect(() => {
     const wrapper = scrollWrapRef.current;
-    const content = scrollContentRef.current;
-    if (!wrapper || !content) return;
+    if (!wrapper) return;
 
     wrapper.scrollTop = 0;
-    setScrollProgress(0);
+    if (progressBarRef.current) progressBarRef.current.style.transform = 'scaleX(0)';
+    if (progressTextRef.current) progressTextRef.current.textContent = '0%';
     setActiveSlideId(project.slides[0]?.id ?? '');
 
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let lenis: Lenis | null = null;
-    let rafId = 0;
-
-    if (!reducedMotion) {
-      lenis = new Lenis({
-        wrapper,
-        content,
-        orientation: 'vertical',
-        gestureOrientation: 'vertical',
-        duration: 1.0,
-        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-        smoothWheel: true,
-        wheelMultiplier: 1.05
-      });
-      lenisRef.current = lenis;
-
-      lenis.on('scroll', ({ progress }: { progress: number }) => {
-        setScrollProgress(Math.max(0, Math.min(1, progress || 0)));
-      });
-
-      const raf = (time: number) => {
-        lenis?.raf(time);
-        rafId = requestAnimationFrame(raf);
-      };
-      rafId = requestAnimationFrame(raf);
-    }
+    let rafPending = false;
+    const syncProgress = () => {
+      rafPending = false;
+      const max = wrapper.scrollHeight - wrapper.clientHeight;
+      const p = max > 0 ? Math.max(0, Math.min(1, wrapper.scrollTop / max)) : 0;
+      if (progressBarRef.current) {
+        progressBarRef.current.style.transform = `scaleX(${p})`;
+      }
+      if (progressTextRef.current) {
+        progressTextRef.current.textContent = `${Math.round(p * 100)}%`;
+      }
+    };
 
     const onNativeScroll = () => {
-      const max = wrapper.scrollHeight - wrapper.clientHeight;
-      if (max > 0) setScrollProgress(Math.max(0, Math.min(1, wrapper.scrollTop / max)));
+      if (!rafPending) {
+        rafPending = true;
+        requestAnimationFrame(syncProgress);
+      }
     };
     wrapper.addEventListener('scroll', onNativeScroll, { passive: true });
 
@@ -350,17 +392,13 @@ export function CaseStudyReader({
       requestAnimationFrame(() => {
         const target = slideRefs.current[initialAnchor];
         if (target) {
-          if (lenis) lenis.scrollTo(target, { immediate: true });
-          else target.scrollIntoView();
+          wrapper.scrollTo({ top: target.offsetTop, behavior: 'auto' });
         }
       });
     }
 
     return () => {
-      cancelAnimationFrame(rafId);
       wrapper.removeEventListener('scroll', onNativeScroll);
-      lenis?.destroy();
-      lenisRef.current = null;
     };
   }, [project.id, project.slides, initialAnchor]);
 
@@ -396,9 +434,15 @@ export function CaseStudyReader({
   }, [project.id]);
 
   useEffect(() => {
+    const nav = railNavRef.current;
     const tile = tileRefs.current[activeSlideId];
-    if (tile) {
-      tile.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (!nav || !tile) return;
+    const top = tile.offsetTop;
+    const bottom = top + tile.offsetHeight;
+    if (top < nav.scrollTop) {
+      nav.scrollTop = Math.max(0, top - 16);
+    } else if (bottom > nav.scrollTop + nav.clientHeight) {
+      nav.scrollTop = bottom - nav.clientHeight + 16;
     }
   }, [activeSlideId]);
 
@@ -416,23 +460,16 @@ export function CaseStudyReader({
   }, [zoomedSlide, menuOpen, widthMenuOpen, onBack]);
 
   const scrollToSlide = (slideId: string) => {
+    const wrapper = scrollWrapRef.current;
     const target = slideRefs.current[slideId];
-    if (!target) return;
+    if (!target || !wrapper) return;
     setActiveSlideId(slideId);
-    if (lenisRef.current) {
-      lenisRef.current.scrollTo(target, { offset: 0, duration: 0.85 });
-    } else {
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    wrapper.scrollTo({ top: target.offsetTop, behavior: 'smooth' });
     if (window.innerWidth <= 900) setRailOpen(false);
   };
 
   const scrollToTop = () => {
-    if (lenisRef.current) {
-      lenisRef.current.scrollTo(0, { duration: 0.9 });
-    } else if (scrollWrapRef.current) {
-      scrollWrapRef.current.scrollTo({ top: 0, behavior: 'smooth' });
-    }
+    scrollWrapRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const formatNum = (n: number) => String(n).padStart(2, '0');
@@ -550,12 +587,13 @@ export function CaseStudyReader({
           </button>
         </div>
 
-        {/* Reading Progress Hairline */}
+        {/* Reading Progress Hairline (GPU-only direct DOM transform — zero React re-renders!) */}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-white/5">
           <div
-            className="h-full origin-left transition-transform duration-75"
+            ref={progressBarRef}
+            className="h-full origin-left will-change-transform"
             style={{
-              transform: `scaleX(${scrollProgress})`,
+              transform: 'scaleX(0)',
               backgroundColor: project.accent
             }}
           />
@@ -586,12 +624,15 @@ export function CaseStudyReader({
               <span className="mx-1 text-white/30">/</span>
               {formatNum(project.slideCount)}
             </div>
-            <span className="font-mono-tech text-[10px] tracking-wider text-white/35">
-              {Math.round(scrollProgress * 100)}%
+            <span
+              ref={progressTextRef}
+              className="font-mono-tech text-[10px] tracking-wider text-white/35"
+            >
+              0%
             </span>
           </div>
 
-          <nav className="reader-scroll flex-1 overflow-y-auto px-3 py-3">
+          <nav ref={railNavRef} className="reader-scroll flex-1 overflow-y-auto px-3 py-3">
             {project.slides.map((slide, idx) => {
               const showGroupHeader =
                 slide.group && (idx === 0 || project.slides[idx - 1].group !== slide.group);
@@ -655,7 +696,7 @@ export function CaseStudyReader({
           }}
           className="reader-scroll relative flex-1 overflow-x-hidden overflow-y-auto overscroll-x-none bg-[#090b0a]"
         >
-          <div ref={scrollContentRef} className="min-h-full overflow-x-hidden pb-20">
+          <div className="min-h-full overflow-x-hidden pb-20">
             <main
               className="mx-auto transition-[width] duration-300"
               style={{
