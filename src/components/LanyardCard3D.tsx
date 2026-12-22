@@ -87,7 +87,7 @@ function createBackTexture(): THREE.CanvasTexture {
   tags.forEach(([en, zh], idx) => {
     const y = 364 + idx * 102;
     ctx.fillStyle = 'rgba(255,255,255,0.05)';
-    ctx.strokeStyle = 'rgba(64,216,153,0.28)';
+    ctx.strokeStyle = 'rgba(64,216,153,0.34)';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.roundRect(76, y, 808, 78, 20);
@@ -163,14 +163,18 @@ function CalmBadgeScene({
   const silverTex = useMemo(() => createSilverRibbonTexture(), []);
 
   useEffect(() => {
+    let cancelled = false;
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.src = 'assets/mycard.webp';
     img.onload = () => {
+      if (cancelled) return;
       const canvas = document.createElement('canvas');
-      canvas.width = 960;
-      canvas.height = 1004;
+      canvas.width = 1024;
+      canvas.height = 1070;
       const ctx = canvas.getContext('2d')!;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       ctx.fillStyle = '#15251e';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -181,8 +185,15 @@ function CalmBadgeScene({
 
       const tex = new THREE.CanvasTexture(canvas);
       tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 8;
+      tex.generateMipmaps = true;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.anisotropy = 16;
+      tex.needsUpdate = true;
       setFrontTex(tex);
+    };
+    return () => {
+      cancelled = true;
     };
   }, []);
 

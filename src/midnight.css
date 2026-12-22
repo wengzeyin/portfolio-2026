@@ -1,0 +1,58 @@
+/* Same optical opening behind both finishes of the moving glass. */
+.check-in{--aperture:clamp(90px,11.2vw,215px)}
+.check-in .sliding{background:none;--veil:linear-gradient(97deg,#84979526,transparent 12%,#fff1 64%,#939c9929),linear-gradient(#dedfd844,#fafaf766 42%,#e9e8e4a3 89%)}
+.check-in.afterhours .sliding{background:none;--veil:linear-gradient(120deg,#1e29438a,#12213799 40%,#0d1627aa)}
+.check-in .sliding:before{content:'';position:absolute;inset:1px;background:var(--veil);pointer-events:none;mask-image:radial-gradient(circle var(--aperture) at var(--px,50%) var(--py,50%),#000 13%,transparent 100%),linear-gradient(#000,#000);mask-composite:exclude}
+.check-in .sliding>.reflections:before{content:'';position:absolute;inset:0;background:var(--veil);mask-image:radial-gradient(circle var(--aperture) at var(--px,50%) var(--py,50%),black 13%,transparent 100%);transition:opacity .62s}
+.check-in.looking:not(.opening,.dragging) .sliding>.reflections:before{opacity:0;transition-duration:.21s}
+.check-in.afterhours .sliding>.reflections{opacity:1;background:linear-gradient(118deg,transparent 6%,#fff1 6.2%,transparent 38%,transparent 62%,#fff1 81%,transparent 81.2%)}
+.check-in .ghosts.clear-view{mask-image:radial-gradient(circle var(--aperture) at var(--gx,50%) var(--gy,50%),#000 17%,#000b 46%,transparent 100%);filter:blur(.9px)}
+.afterhours .ghosts>div:after{background:#aacfff52;box-shadow:0 15px 35px #80b9ff68}
+.check-in.afterhours{--jamb:linear-gradient(90deg,#141c29,#8492aa 3%,#485363 8%,#323c4f 80%,#62718b 96%,#131e2c);--steel:linear-gradient(90deg,#0e1019,#71849a 9%,#b6cfff 18%,#fff 26%,#8493a9 41%,#3e4452 66%,#191a22 81%,#8291a9 93%,#111522)}
+/* Cool diffuser, chrome highlights, soft bounce under the lower tier. */
+.studio-night{background:radial-gradient(ellipse 78% 82% at 50% 41%,transparent 34%,#0507106e 86%,#05070aad),radial-gradient(ellipse 65% 69% at 12% 6%,#52678a4a,transparent 84%),radial-gradient(ellipse 61% 61% at 54% 47%,#7797bc37,transparent 86%),radial-gradient(ellipse 47% 60% at 99% 92%,#485d9321,transparent)}
+[data-dark] .fixture:before{box-shadow:0 .3cqw 1cqw #e0f4ff75,0 1.25cqw 4cqw #97cbff59,0 2.3cqw 12cqw 2cqw #6596f52e}
+[data-dark] .wall-center .batten .fixture img:nth-child(2){filter:grayscale(1) brightness(1.1)}
+[data-dark] .wall-center .batten .fixture:after{background:linear-gradient(115deg,#16254538,#a0bdff25 44%,#16204649),linear-gradient(to bottom,#1f325858,transparent 48%,#b9dfff4f 55%,#90ccff48 85%,transparent);mix-blend-mode:multiply}
+[data-dark] .fixture .glint:after{content:'';position:absolute;inset:110% 1% -70%;background:#effaff;filter:blur(.22cqw);box-shadow:0 0 .6cqw #daf2ff}
+.spill{background:radial-gradient(ellipse 52% 96% at 46% -3%,#d9f0ff82,#b6d5fa59 29%,#9bbdff1d 67%,transparent 96%),linear-gradient(180deg,#def2ff54,#99c7ff26 26%,transparent 82%)}
+.spill:before{background:radial-gradient(ellipse 62% 87% at 51% 0%,#f3fbff9c,#aad6ff24 55%,transparent 91%)}
+.shelf+.shelf .spill{background:radial-gradient(ellipse 68% 82% at 59% -5%,#daeeff68,#a2cafa33 58%,transparent 95%),linear-gradient(#deefff46,transparent 61%)}
+.shelf:last-child .downlight:after{background:radial-gradient(ellipse 56% 94% at 45% 0%,#b5daff56,transparent 91%)}
+[data-lit] .rail{box-shadow:inset 0 1px #c0ddff65,0 5px 4px #070a1591,0 .69cqw .65cqw -.4cqw #f2faff66,0 1.35cqw 2.1cqw -.76cqw #a1d4ff65;border-color:#e0efff73}
+[data-lit] .rail:after{background:linear-gradient(105deg,transparent 4%,#b6e2ff42 24%,transparent 44%,#c8e1ff63 85%,transparent),linear-gradient(106deg,transparent calc(var(--mx) - 19%),#fff var(--mx),transparent calc(var(--mx) + 26%)),var(--chrome);box-shadow:0 1px 2px #111521,0 .19cqw .14cqw #dceeffa1}
+[data-dark] .jacket-unit button:before{background:linear-gradient(175deg,#d1e5ff25,transparent 34%,#080b1b0d 63%,#03051734);box-shadow:inset 0 1px 1px #e6f7ff99}
+[data-dark] .rail:before{background:linear-gradient(90deg,transparent,#e6f6ff var(--sheen,50%),transparent),var(--chrome)}
+[data-gallery][data-dark]{--metal:linear-gradient(90deg,#212637,#747e8e 10%,#edf4ff 16%,#556476 28%,#9da5ae 54%,#5e6776 68%,#303739 83%,#a1acbd 92%,#16202a);--chrome:linear-gradient(#383c4d,#edf7ff 15%,#949eaf 37%,#414758 53%,#1d2639 64%,#acb8c5 91%,#4a5361)}
+/* Movable, printed directly on the sliding panel. */
+.decals{position:absolute;inset:0;z-index:2;pointer-events:none;container-type:inline-size}
+.decal{position:absolute;display:block;pointer-events:auto;cursor:grab;touch-action:none;translate:-50% -50%;transform-origin:center;filter:drop-shadow(.35px 1px .12px #14162478) drop-shadow(.7px 2px 1.7px #0a183433);transition:rotate .25s,scale .23s,filter .23s;user-select:none}
+.decal svg{display:block;width:100%;height:auto;pointer-events:none}
+.decal.oval{width:clamp(74px,15cqw,174px);left:82%;top:17%}
+.decal.bloom{width:clamp(46px,8.5cqw,99px);left:89.4%;top:21%}
+.decal.lp{width:clamp(62px,11.3cqw,146px);left:18%;top:77%}
+.decal:hover,.decal:focus-visible{scale:1.06;filter:drop-shadow(1px 3px 2px #0b1c383e)}
+.decal.held{z-index:10;scale:1.12;cursor:grabbing;filter:drop-shadow(3px 13px 7px #0912285e)}
+.check-in.opening .decal{pointer-events:none}
+.afterhours .decal:not(.held){filter:brightness(.91) drop-shadow(1px 2px 2px #05071b8f)}
+.charm .webbing,.charm .dice,.charm .key{filter:drop-shadow(-1px 1.5px .8px #10162457)}
+.charm .inkmark{filter:drop-shadow(1.8px 1.7px 1.1px #0726749a)}
+.charm:hover:not([data-pulling]) svg{scale:1.08}
+.charm svg{transition:scale .28s;transform-origin:50% 4%}
+.charm:hover:not([data-pulling]) small{translate:0 1.4em}
+@media(max-width:659px) and (orientation:portrait){
+ .decal.oval{left:21%;top:10%;width:23cqw}
+ .decal.bloom{left:32%;top:13%;width:13.5cqw}
+ .decal.lp{left:76%;top:72%;width:17cqw}
+ .charm{height:calc(var(--span)*.40)}
+}
+@media(max-height:560px) and (orientation:landscape){
+ .decal.oval{width:13cqw}.decal.bloom{width:8cqw}.decal.lp{width:9cqw}
+}
+@media(prefers-reduced-motion:reduce){.decal,.charm svg{transition:none}}
+
+@media(max-width:659px) and (orientation:portrait){
+ .decal.oval{top:8.4%;left:20%;width:min(23cqw,12vh)}
+ .decal.bloom{left:10.5%;top:12.4%;width:min(13.5cqw,6.8vh)}
+ .decal.lp{width:min(17cqw,9.2vh)}
+}

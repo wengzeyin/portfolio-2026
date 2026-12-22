@@ -77,7 +77,7 @@ export function ContactModal({ open, onClose }: ContactModalProps) {
             {/* Left Contact Details */}
             <div className="flex flex-col justify-between">
               <div>
-                <div className="font-mono-tech flex items-center gap-2 text-[11.5px] font-semibold tracking-[0.14em] text-[#275bff]">
+                <div className="font-mono-tech flex items-center gap-2 text-[11.5px] font-semibold tracking-[0.14em] text-[#1549cd]">
                   <MessageCircle className="h-3.5 w-3.5" />
                   CONTACT · 1YIN
                 </div>
@@ -97,7 +97,7 @@ export function ContactModal({ open, onClose }: ContactModalProps) {
                       </div>
                       <a
                         href={`mailto:${EMAIL}`}
-                        className="font-mono-tech mt-0.5 inline-flex items-center gap-1 text-[14.5px] font-semibold text-[#151619] hover:text-[#275bff]"
+                        className="font-mono-tech mt-0.5 inline-flex items-center gap-1 text-[14.5px] font-semibold text-[#151619] hover:text-[#1549cd]"
                       >
                         <span>{EMAIL}</span>
                         <ArrowUpRight className="h-3.5 w-3.5 opacity-60" />

@@ -2,7 +2,7 @@
 
 @layer base {
   :root {
-    --blue: #275bff;
+    --blue: #1549ce;
     --ink: #151619;
     --muted: #686b71;
     --line: rgba(21, 22, 25, 0.11);
@@ -30,7 +30,7 @@
   }
 
   ::selection {
-    background: rgba(39, 91, 255, 0.16);
+    background: rgba(21, 73, 206, 0.18);
     color: #151619;
   }
 }

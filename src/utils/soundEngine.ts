@@ -4,7 +4,12 @@
  */
 class SoundEngine {
   private ctx: AudioContext | null = null;
-  public enabled = false;
+  private lastSelectAt = 0;
+  public enabled = true;
+
+  public unlock() {
+    this.ensureContext();
+  }
 
   private ensureContext(): AudioContext | null {
     if (!this.enabled || typeof window === 'undefined') return null;
@@ -20,6 +25,13 @@ class SoundEngine {
   }
 
   /** Crisp mechanical aluminum toggle switch click */
+  checkIn() {
+    const ctx=this.ensureContext(); if(!ctx)return;
+    const o=ctx.createOscillator(), g=ctx.createGain(), t=ctx.currentTime;
+    o.frequency.value=1244.51; g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(.046,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+.155);
+    o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.16)
+  }
   playSwitchClick(turningOn: boolean) {
     const ctx = this.ensureContext();
     if (!ctx) return;
@@ -48,6 +60,50 @@ class SoundEngine {
     osc2.connect(gain2).connect(ctx.destination);
     osc2.start(now + 0.018);
     osc2.stop(now + 0.05);
+  }
+
+  /** Crisp tactile detent + subtle sleeve brush when sliding/selecting vinyl records 01–06 */
+  playRecordSelect(index = 0) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const nowMs = performance.now();
+    if (nowMs - this.lastSelectAt < 48) return;
+    this.lastSelectAt = nowMs;
+
+    const now = ctx.currentTime;
+    const step = Math.max(0, Math.min(5, index));
+
+    // Soft tuned tactile tick (subtle progression across 01–06)
+    const osc = ctx.createOscillator();
+    const tickGain = ctx.createGain();
+    osc.type = 'triangle';
+    const baseFreq = 560 + step * 52;
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.44, now + 0.026);
+    tickGain.gain.setValueAtTime(0.068, now);
+    tickGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.032);
+    osc.connect(tickGain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.036);
+
+    // Subtle matte sleeve brush
+    const dur = 0.055;
+    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.sin((i / data.length) * Math.PI);
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1450 + step * 90, now);
+    filter.Q.setValueAtTime(1.8, now);
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(0.026, now);
+    noiseGain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+    noise.connect(filter).connect(noiseGain).connect(ctx.destination);
+    noise.start(now);
   }
 
   /** Soft matte cardboard/paper brush when pulling vinyl sleeve */

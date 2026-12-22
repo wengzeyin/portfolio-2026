@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, useMotionTemplate, useMotionValue, useSpring, useTransform } from 'framer-motion';
+import { AnimatePresence, motion, animate, useMotionTemplate, useMotionValue, useSpring, useTransform } from 'framer-motion';
 import { ArrowUpRight, Disc3, RotateCw, X } from 'lucide-react';
 import type { VinylRecord } from '../data/records';
 import { soundEngine } from '../utils/soundEngine';
@@ -19,9 +19,21 @@ export function RecordFocusOverlay({
 }: RecordFocusOverlayProps) {
   const [flipped, setFlipped] = useState(false);
   const [discOut, setDiscOut] = useState(false);
-  const [discSpinAngle, setDiscSpinAngle] = useState(0);
+  const turn=useMotionValue(0);
+  const out=useMotionValue(.23);
+  const discX=useTransform(out,v=>(72*v)+'%');
+  const jacketX=useTransform(out,v=>(-69*v)+'%');
+  const grab=useRef<null|{x:number;y:number;fraction:number;spin:boolean;last:number;t:number;speed:number;walk:number}>(null);
+  const openDisc=(visible:boolean)=>{
+    setDiscOut(visible);if(visible)setFlipped(false);
+    animate(out,visible?.69:.23,{type:'spring',stiffness:185,damping:24});
+  };
+  const spin=(degrees:number)=>{
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    animate(turn,turn.get()+degrees,{duration:Math.min(3.2,.62+Math.abs(degrees)*.0025),ease:[.16,.72,.26,1]});
+  };
   const cardRef = useRef<HTMLDivElement | null>(null);
-  const dragStartX = useRef<number | null>(null);
+  const swiped=useRef(false);const dragStartX = useRef<number | null>(null);
 
   // Subtle 3D perspective tilt + moving specular sheen on sleeve
   const normX = useMotionValue(0);
@@ -38,7 +50,7 @@ export function RecordFocusOverlay({
     if (!record) return;
     setFlipped(false);
     setDiscOut(false);
-    setDiscSpinAngle(0);
+    turn.jump(0);out.jump(.23);grab.current=null;
     normX.set(0);
     normY.set(0);
 
@@ -54,19 +66,13 @@ export function RecordFocusOverlay({
 
   const toggleFlip = () => {
     soundEngine.playPaperSlide();
-    setFlipped((f) => !f);
+    if(discOut)openDisc(false);setFlipped((f) => !f);
   };
 
   const toggleDisc = () => {
     soundEngine.playPaperSlide();
-    setDiscOut((prev) => {
-      const next = !prev;
-      if (next) {
-        soundEngine.playVinylSpin();
-        setDiscSpinAngle((a) => a + 240);
-      }
-      return next;
-    });
+    if(!discOut){soundEngine.playVinylSpin();spin(275)}
+    openDisc(!discOut);
   };
 
   const handleVinylClick = () => {
@@ -78,20 +84,19 @@ export function RecordFocusOverlay({
       return;
     }
     soundEngine.playVinylSpin();
-    setDiscOut(true);
-    setDiscSpinAngle((a) => a + 420);
+    openDisc(true);spin(420);
   };
 
   return (
     <AnimatePresence>
       {record && (
         <motion.div
-          role="dialog"
+          role="dialog" data-focus-lp="" data-extended={discOut||undefined}
           aria-modal="true"
           aria-label={`${record.name} 专辑独立展示`}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
+          exit={{ opacity: 0, pointerEvents: "none" }}
           transition={{ duration: 0.24 }}
           onClick={() => {
             soundEngine.playShelfThud();
@@ -119,23 +124,49 @@ export function RecordFocusOverlay({
             exit={{ opacity: 0, scale: 0.92, y: 20 }}
             transition={{ duration: 0.38, ease: EASE_EXPO }}
             onClick={(e) => e.stopPropagation()}
-            className="relative flex items-center justify-center"
+            className="lp-stage relative flex items-center justify-center"
             style={{ perspective: '1300px' }}
           >
             {/* Sliding & Spinnable HD Physical 12" LP Vinyl Disc */}
             <motion.button
               type="button"
-              onClick={handleVinylClick}
-              title={discOut ? '再次点击直接进入项目详情' : '点击抽出旋转黑胶，再次点击进入项目'}
+              onClick={e=>{ if(e.detail===0)handleVinylClick() }}
+              title="右拉抽出，沿边缘拨动旋转"
               aria-label={discOut ? '进入项目详情' : '抽出并旋转黑胶唱片'}
-              animate={{
-                x: discOut ? '48%' : '24%',
-                rotate: discSpinAngle
+              onPointerDown={e=>{
+                if(!e.isPrimary||e.button!==0)return;
+                e.currentTarget.setPointerCapture(e.pointerId);
+                turn.stop();out.stop();
+                grab.current={x:e.clientX,y:e.clientY,fraction:out.get(),spin:false,last:e.clientY,t:e.timeStamp,speed:0,walk:0}
               }}
-              transition={{
-                x: { type: 'spring', stiffness: 180, damping: 24 },
-                rotate: { duration: 1.5, ease: [0.16, 1, 0.3, 1] }
+              onPointerMove={e=>{
+                const g=grab.current;
+                if(!g||!e.isPrimary)return;
+                const dx=e.clientX-g.x,dy=e.clientY-g.y;
+                const distance=Math.hypot(dx,dy);
+                if(g.walk<4 && distance>=4){g.spin=Math.abs(dy)>Math.abs(dx);if(!g.spin)soundEngine.playPaperSlide()}
+                g.walk=Math.max(g.walk,distance);if(g.walk<4)return;
+                const diameter=e.currentTarget.offsetWidth;
+                if(g.spin){
+                  const degrees=(e.clientY-g.last)*135/diameter;
+                  turn.set(turn.get()+degrees);
+                  g.speed=.34*g.speed+.66*degrees/Math.max(6,e.timeStamp-g.t);
+                  g.t=e.timeStamp;g.last=e.clientY
+                }else out.set(Math.max(.12,Math.min(.79,g.fraction+dx*1.85/diameter)))
               }}
+              onPointerUp={e=>{
+                const g=grab.current;if(!g||!e.isPrimary)return;
+                grab.current=null;
+                if(g.walk<4){handleVinylClick();return}
+                if(g.spin){
+                  soundEngine.playVinylSpin();openDisc(discOut);
+                  spin(Math.max(-1100,Math.min(1100,g.speed*620))*Math.exp(-(e.timeStamp-g.t)/115))
+                }else{
+                  const extended=out.get()>.42;openDisc(extended);if(extended&&!discOut)spin(190)
+                }
+              }}
+              onLostPointerCapture={()=>{if(grab.current){grab.current=null;openDisc(discOut)}}}
+              style={{x:discX,rotate:turn,touchAction:'none'}}
               className="absolute right-0 z-0 aspect-square w-[min(72vw,394px)] cursor-pointer rounded-full shadow-[0_28px_68px_rgba(0,0,0,0.72)]"
             >
               {/* Ultra-sharp 1024x1024 Physical Micro-Groove LP Vinyl Disc */}
@@ -173,13 +204,15 @@ export function RecordFocusOverlay({
                 normY.set(0);
               }}
               onPointerDown={(e) => {
-                dragStartX.current = e.clientX;
+                if(!e.isPrimary||e.button!==0)return;
+                if(!(e.target as Element).closest('button'))e.currentTarget.setPointerCapture(e.pointerId);
+                swiped.current=false;dragStartX.current = e.clientX;
               }}
               onPointerUp={(e) => {
                 if (dragStartX.current !== null) {
                   const dx = e.clientX - dragStartX.current;
                   dragStartX.current = null;
-                  if (Math.abs(dx) > 45) {
+                  if (Math.abs(dx) > 45) {swiped.current=true;
                     toggleFlip();
                   } else if (!flipped && Math.abs(dx) < 10 && record) {
                     // Direct 2nd click on the focused front cover enters project details immediately
@@ -189,11 +222,11 @@ export function RecordFocusOverlay({
                 }
               }}
               style={{
-                rotateX: tiltX,
+                x:jacketX,touchAction:"pan-y",rotateX: tiltX,
                 rotateY: tiltY,
                 transformStyle: 'preserve-3d'
               }}
-              animate={{ x: discOut ? '-16%' : '-6%' }}
+
               transition={{ type: 'spring', stiffness: 190, damping: 24 }}
               className="relative z-10 w-[min(78vw,416px)] select-none"
             >
@@ -231,7 +264,7 @@ export function RecordFocusOverlay({
                     backgroundColor: record.backBg,
                     color: record.backInk
                   }}
-                  className="absolute inset-0 flex flex-col justify-between overflow-hidden rounded-[16px] p-6 shadow-[0_32px_80px_-18px_rgba(0,0,0,0.85)] ring-1 ring-white/15 sm:p-7"
+                  inert={!flipped} className="songs absolute inset-0 flex flex-col justify-between overflow-hidden rounded-[16px] p-6 shadow-[0_32px_80px_-18px_rgba(0,0,0,0.85)] ring-1 ring-white/15 sm:p-7"
                 >
                   <div className="flex items-baseline justify-between border-b border-white/12 pb-3">
                     <div>
@@ -256,7 +289,8 @@ export function RecordFocusOverlay({
                       <button
                         key={track.no}
                         type="button"
-                        onClick={() => {
+                        onClick={(e) => {
+                          if(e.detail!==0&&swiped.current)return;
                           onClose();
                           onOpenProject(record.id, track.anchor);
                         }}
@@ -290,10 +324,10 @@ export function RecordFocusOverlay({
           {/* Bottom Controls Bar */}
           <div
             onClick={(e) => e.stopPropagation()}
-            className="mt-8 flex flex-col items-center gap-3 text-center"
+            className="lp-controls mt-8 flex flex-col items-center gap-3 text-center"
           >
             <p className="text-[12px] text-white/52">
-              再次点击封面或黑胶直接进入项目 · 左右拖动翻面看曲目表 · 点击空白处放回架上
+              {flipped?'点击曲目进入对应章节':discOut?'沿黑胶边缘上下拨动，松手后自然减速':'左右滑动翻面 · 向右抽出黑胶'}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2.5">
               <button
@@ -333,3 +367,4 @@ export function RecordFocusOverlay({
     </AnimatePresence>
   );
 }
+

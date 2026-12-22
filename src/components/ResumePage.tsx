@@ -36,7 +36,7 @@ export function ResumePage({ onOpenProject }: ResumePageProps) {
   return (
     <div className="min-h-screen bg-[#fafafa] pb-20">
       {/* Sticky Top Action Bar */}
-      <div className="sticky top-[60px] z-20 flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.07] bg-white/88 px-4 py-3.5 backdrop-blur-md sm:px-8">
+      <div className="sticky top-[var(--mast-h,80px)] z-20 flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.07] bg-white/88 px-4 py-3.5 backdrop-blur-md sm:px-8">
         <div className="flex items-baseline gap-3">
           <h1 className="text-[18px] font-semibold tracking-[-0.02em] text-[#0a0a0a]">
             个人简历
@@ -85,7 +85,7 @@ export function ResumePage({ onOpenProject }: ResumePageProps) {
           <a
             href="assets/resume-wengzeyin-2026.pdf"
             download="翁泽吟-UIUX设计师-2026简历.pdf"
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#111214] px-4 py-1.5 text-[12.5px] font-medium text-white shadow-sm transition hover:bg-[#275bff]"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#111214] px-4 py-1.5 text-[12.5px] font-medium text-white shadow-sm transition hover:bg-[#1549cd]"
           >
             <Download className="h-3.5 w-3.5" />
             <span>下载 PDF 简历</span>
@@ -98,14 +98,14 @@ export function ResumePage({ onOpenProject }: ResumePageProps) {
           <div className="overflow-hidden rounded-2xl border border-black/10 bg-white shadow-sm">
             <div className="flex items-center justify-between border-b border-black/[0.06] bg-[#f8f8f9] px-4 py-2.5 text-[12.5px] text-[#52525b]">
               <span className="inline-flex items-center gap-1.5">
-                <FileText className="h-4 w-4 text-[#275bff]" />
+                <FileText className="h-4 w-4 text-[#1549cd]" />
                 <span>翁泽吟-UIUX设计师-2026简历.pdf</span>
               </span>
               <a
                 href="assets/resume-wengzeyin-2026.pdf"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 font-medium text-[#111214] hover:text-[#275bff]"
+                className="inline-flex items-center gap-1 font-medium text-[#111214] hover:text-[#1549cd]"
               >
                 <span>新窗口打开</span>
                 <ExternalLink className="h-3.5 w-3.5" />
@@ -139,7 +139,7 @@ export function ResumePage({ onOpenProject }: ResumePageProps) {
                       <button
                         type="button"
                         onClick={() => handleCopy('email', 'wengzeyin@163.com')}
-                        className="inline-flex cursor-pointer items-center gap-1.5 transition hover:text-[#275bff]"
+                        className="inline-flex cursor-pointer items-center gap-1.5 transition hover:text-[#1549cd]"
                       >
                         <Mail className="h-3.5 w-3.5 text-[#71717a]" />
                         <span>邮箱：wengzeyin@163.com</span>
@@ -154,7 +154,7 @@ export function ResumePage({ onOpenProject }: ResumePageProps) {
                       <button
                         type="button"
                         onClick={() => handleCopy('phone', '15219324045')}
-                        className="inline-flex cursor-pointer items-center gap-1.5 transition hover:text-[#275bff]"
+                        className="inline-flex cursor-pointer items-center gap-1.5 transition hover:text-[#1549cd]"
                       >
                         <Phone className="h-3.5 w-3.5 text-[#71717a]" />
                         <span>电话：15219324045</span>
@@ -163,7 +163,7 @@ export function ResumePage({ onOpenProject }: ResumePageProps) {
                       <button
                         type="button"
                         onClick={() => handleCopy('wechat', 'wwwengzeyin')}
-                        className="inline-flex cursor-pointer items-center gap-1.5 transition hover:text-[#275bff]"
+                        className="inline-flex cursor-pointer items-center gap-1.5 transition hover:text-[#1549cd]"
                       >
                         <MessageCircle className="h-3.5 w-3.5 text-[#71717a]" />
                         <span>微信：wwwengzeyin</span>
@@ -490,7 +490,7 @@ export function ResumePage({ onOpenProject }: ResumePageProps) {
                 <a
                   href="assets/resume-wengzeyin-2026.pdf"
                   download="翁泽吟-UIUX设计师-2026简历.pdf"
-                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-[#111214] px-4 py-2.5 text-[13px] font-medium text-white transition hover:bg-[#275bff]"
+                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-[#111214] px-4 py-2.5 text-[13px] font-medium text-white transition hover:bg-[#1549cd]"
                 >
                   <Download className="h-4 w-4" />
                   <span>下载原版 PDF</span>

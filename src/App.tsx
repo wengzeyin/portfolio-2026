@@ -1,6 +1,7 @@
+import { Signature } from './components/Signature';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
-import { Download, MessageCircle, Volume2, VolumeX } from 'lucide-react';
+import { Volume2, VolumeX } from 'lucide-react';
 import { PROJECTS } from './data/projects';
 import { RecordsWall } from './components/RecordsWall';
 import { AboutPage } from './components/AboutPage';
@@ -35,7 +36,7 @@ function parseHash(): ParsedRoute {
 
 function getInitialNightMode(): boolean {
   try {
-    const saved = localStorage.getItem('1yin-records-night');
+    const saved = localStorage.getItem('1yin-v3-night');
     if (saved === '1') return true;
     if (saved === '0') return false;
   } catch {
@@ -52,7 +53,7 @@ export function App() {
   const [initialAnchor, setInitialAnchor] = useState<string | undefined>(initialRoute.anchor);
   const [contactOpen, setContactOpen] = useState(false);
   const [isNight, setIsNight] = useState<boolean>(getInitialNightMode);
-  const [soundOn, setSoundOn] = useState(false);
+  const [soundOn, setSoundOn] = useState(true);
 
   const activeProject = useMemo(
     () => PROJECTS.find((p) => p.id === activeProjectId) ?? null,
@@ -64,6 +65,18 @@ export function App() {
   }, [soundOn]);
 
   useEffect(() => {
+    const unlock = () => {
+      if (soundEngine.enabled) soundEngine.unlock();
+    };
+    window.addEventListener('pointerdown', unlock, { passive: true, once: true });
+    window.addEventListener('keydown', unlock, { passive: true, once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
+
+  useEffect(() => {
     if (activeProject) {
       document.title = `${activeProject.name} · 翁泽吟的设计作品集 2026`;
     } else if (activeTab === 'about') {
@@ -71,7 +84,7 @@ export function App() {
     } else if (activeTab === 'resume') {
       document.title = '个人简历 · 翁泽吟 1yin.';
     } else {
-      document.title = '翁泽吟 · 1YIN RECORDS 作品集 2026';
+      document.title = '翁泽吟 · 1YIN RECORDS · 作品集 2026';
     }
   }, [activeProject, activeTab]);
 
@@ -90,7 +103,7 @@ export function App() {
     setIsNight((prev) => {
       const next = !prev;
       try {
-        localStorage.setItem('1yin-records-night', next ? '1' : '0');
+        localStorage.setItem('1yin-v3-night', next ? '1' : '0');
       } catch {
         // ignore
       }
@@ -133,13 +146,13 @@ export function App() {
     >
       {/* Ultra-Minimal Frameless Top Navigation (Zero heavy box/shadow, blends effortlessly into the pegboard!) */}
       {!activeProject && (
-        <header
+        <header data-mast=""
           className={`fixed inset-x-0 top-0 z-40 transition-colors duration-500 ${
             activeTab === 'works'
               ? 'bg-transparent'
               : isLightSurface
                 ? 'bg-[#fafafa]/88 backdrop-blur-md'
-                : 'bg-[#0a1214]/82 backdrop-blur-md'
+                : 'bg-[#11151c]/82 backdrop-blur-md'
           }`}
         >
           <div className="mx-auto flex h-[60px] max-w-[1260px] items-center justify-between gap-3 px-5 sm:px-8">
@@ -150,33 +163,21 @@ export function App() {
               className="flex cursor-pointer items-center gap-2.5 text-left"
               aria-label="返回 1YIN RECORDS 首页"
             >
-              <span
-                className={`brand-mark text-[24px] leading-none transition-colors duration-500 ${
-                  isLightSurface ? 'text-[#151619]' : 'text-white'
-                }`}
-              >
-                1yin<span className="not-italic text-[#40d899]">.</span>
-              </span>
-              <span
-                className={`hidden text-[12.5px] font-medium transition-colors duration-500 sm:inline ${
-                  isLightSurface ? 'text-[#151619]/52' : 'text-white/50'
-                }`}
-              >
-                翁泽吟 · UI/UX
-              </span>
+              <Signature/>
+              <span className="byline">UI/UX Designer</span>
             </button>
 
             {/* Center Minimal Text Tabs (No heavy pill box or shadow!) */}
             <nav aria-label="主导航" className="flex items-center gap-5 sm:gap-7">
               {[
-                { id: 'works' as const, label: '精选作品' },
-                { id: 'about' as const, label: '个人介绍' },
-                { id: 'resume' as const, label: '个人简历' }
+                { id: 'works' as const, label: 'Index' },
+                { id: 'about' as const, label: 'About' },
+                { id: 'resume' as const, label: 'Résumé' }
               ].map((item) => {
                 const active = activeTab === item.id;
                 return (
                   <button
-                    key={item.id}
+                    key={item.id} aria-current={active?"page":undefined}
                     type="button"
                     onPointerEnter={() => {
                       if (item.id === 'about') void import('./components/LanyardCard3D');
@@ -194,7 +195,7 @@ export function App() {
                   >
                     <span>{item.label}</span>
                     {active && (
-                      <span className="absolute -bottom-1 left-1/2 h-[4px] w-[4px] -translate-x-1/2 rounded-full bg-[#40d899]" />
+                      <span className="absolute -bottom-1 left-1/2 h-[4px] w-[4px] -translate-x-1/2 rounded-full bg-[#5089ff]" />
                     )}
                   </button>
                 );
@@ -203,32 +204,7 @@ export function App() {
 
             {/* Right Subtle Actions: PDF Resume, Contact, ASMR Audio Toggle */}
             <div className="flex items-center gap-3 sm:gap-4">
-              <a
-                href="assets/resume-wengzeyin-2026.pdf"
-                download="翁泽吟-UIUX设计师-2026简历.pdf"
-                className={`hidden items-center gap-1.5 text-[12.5px] font-medium transition-colors md:inline-flex ${
-                  isLightSurface
-                    ? 'text-[#151619]/65 hover:text-[#151619]'
-                    : 'text-white/62 hover:text-white'
-                }`}
-              >
-                <Download className="h-3.5 w-3.5" />
-                <span>下载简历</span>
-              </a>
-
-              <button
-                type="button"
-                onClick={() => setContactOpen(true)}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-colors ${
-                  isLightSurface
-                    ? 'bg-[#151619] text-white hover:bg-[#275bff]'
-                    : 'bg-[#40d899]/18 text-[#7ff0c0] ring-1 ring-[#40d899]/35 hover:bg-[#40d899]/28'
-                }`}
-              >
-                <MessageCircle className="h-3.5 w-3.5" />
-                <span>联系我</span>
-              </button>
-
+              <button type="button" className="get-in-touch" onClick={()=>setContactOpen(true)}>Contact ↗</button>
               <button
                 type="button"
                 onClick={() => {
@@ -245,7 +221,7 @@ export function App() {
                     : 'text-white/60 hover:bg-white/10 hover:text-white'
                 }`}
               >
-                {soundOn ? <Volume2 className="h-4 w-4 text-[#40d899]" /> : <VolumeX className="h-4 w-4" />}
+                {soundOn ? <Volume2 className="h-4 w-4 text-[#5089ff]" /> : <VolumeX className="h-4 w-4" />}
               </button>
             </div>
           </div>
@@ -254,7 +230,7 @@ export function App() {
 
       {/* Main Views (unmounted while CaseStudyReader is open to prevent PDF iframe bleed) */}
       {!activeProject && (
-        <main className={activeTab === 'works' ? '' : 'pt-[60px]'}>
+        <main className={activeTab === 'works' ? '' : 'pt-[var(--mast-h,80px)]'}>
           {activeTab === 'works' && (
             <RecordsWall
               isNight={isNight}

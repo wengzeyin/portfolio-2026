@@ -204,31 +204,19 @@ const CaseSlide = memo(function CaseSlide({
   registerRef: (id: string, el: HTMLElement | null) => void;
   onZoom: (slide: ProjectSlide) => void;
 }) {
-  const isInitialSlide = slide.index <= 1;
+  const isInitialSlide = slide.index <= 3;
 
   return (
     <section
       data-slide-id={slide.id}
       ref={(el) => registerRef(slide.id, el)}
       className="relative w-full"
-      style={
-        isInitialSlide
-          ? undefined
-          : ({
-              contentVisibility: 'auto',
-              containIntrinsicSize: 'auto 760px'
-            } as React.CSSProperties)
-      }
     >
       <div
         style={{
-          aspectRatio: slide.compositeSlices ? undefined : slide.aspectRatio,
-          backgroundImage:
-            !slide.compositeSlices && slide.thumb ? `url("${slide.thumb}")` : undefined,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center'
+          aspectRatio: slide.compositeSlices ? undefined : slide.aspectRatio
         }}
-        className="group relative w-full bg-[#111413]"
+        className="group relative w-full bg-[#0e1110]"
       >
         {slide.compositeSlices ? (
           <div className="flex w-full flex-col">
@@ -312,6 +300,8 @@ export function CaseStudyReader({
   const [widthMenuOpen, setWidthMenuOpen] = useState(false);
   const [motionPaused, setMotionPaused] = useState(false);
   const [activeSlideId, setActiveSlideId] = useState(project.slides[0]?.id ?? '');
+  const activeSlideIdRef = useRef(activeSlideId);
+  activeSlideIdRef.current = activeSlideId;
   const [zoomedSlide, setZoomedSlide] = useState<ProjectSlide | null>(null);
   const [pageWidthPct, setPageWidthPct] = useState<number | null>(() => {
     try {
@@ -357,7 +347,7 @@ export function CaseStudyReader({
     }
   }, []);
 
-  // Pure native compositor-threaded scrolling + zero React re-renders during scroll!
+  // Pure native compositor-threaded scrolling + exact deterministic active-slide tracking (works on both short & 4000px+ tall slides!)
   useEffect(() => {
     const wrapper = scrollWrapRef.current;
     if (!wrapper) return;
@@ -365,7 +355,39 @@ export function CaseStudyReader({
     wrapper.scrollTop = 0;
     if (progressBarRef.current) progressBarRef.current.style.transform = 'scaleX(0)';
     if (progressTextRef.current) progressTextRef.current.textContent = '0%';
-    setActiveSlideId(project.slides[0]?.id ?? '');
+    const firstId = project.slides[0]?.id ?? '';
+    activeSlideIdRef.current = firstId;
+    setActiveSlideId(firstId);
+
+    const resolveActiveSlide = () => {
+      const slides = project.slides;
+      if (!slides.length) return;
+      const top = wrapper.scrollTop;
+      const max = wrapper.scrollHeight - wrapper.clientHeight;
+      let nextId = slides[0].id;
+
+      if (top <= 8) {
+        nextId = slides[0].id;
+      } else if (max > 0 && top >= max - 16) {
+        nextId = slides[slides.length - 1].id;
+      } else {
+        const probeY = top + Math.min(wrapper.clientHeight * 0.32, 260);
+        for (let i = 0; i < slides.length; i++) {
+          const el = slideRefs.current[slides[i].id];
+          if (!el) continue;
+          if (el.offsetTop <= probeY) {
+            nextId = slides[i].id;
+          } else {
+            break;
+          }
+        }
+      }
+
+      if (nextId !== activeSlideIdRef.current) {
+        activeSlideIdRef.current = nextId;
+        setActiveSlideId(nextId);
+      }
+    };
 
     let rafPending = false;
     const syncProgress = () => {
@@ -378,6 +400,7 @@ export function CaseStudyReader({
       if (progressTextRef.current) {
         progressTextRef.current.textContent = `${Math.round(p * 100)}%`;
       }
+      resolveActiveSlide();
     };
 
     const onNativeScroll = () => {
@@ -393,6 +416,7 @@ export function CaseStudyReader({
         const target = slideRefs.current[initialAnchor];
         if (target) {
           wrapper.scrollTo({ top: target.offsetTop, behavior: 'auto' });
+          syncProgress();
         }
       });
     }
@@ -401,37 +425,6 @@ export function CaseStudyReader({
       wrapper.removeEventListener('scroll', onNativeScroll);
     };
   }, [project.id, project.slides, initialAnchor]);
-
-  useEffect(() => {
-    const wrapper = scrollWrapRef.current;
-    if (!wrapper) return;
-
-    const io = new IntersectionObserver(
-      (entries) => {
-        let best: IntersectionObserverEntry | null = null;
-        for (const e of entries) {
-          if (e.isIntersecting && (!best || e.intersectionRatio > best.intersectionRatio)) {
-            best = e;
-          }
-        }
-        if (best?.target) {
-          const id = (best.target as HTMLElement).dataset.slideId;
-          if (id) setActiveSlideId(id);
-        }
-      },
-      {
-        root: wrapper,
-        rootMargin: '-25% 0px -45% 0px',
-        threshold: [0, 0.15, 0.4, 0.7]
-      }
-    );
-
-    Object.values(slideRefs.current).forEach((el) => {
-      if (el) io.observe(el);
-    });
-
-    return () => io.disconnect();
-  }, [project.id]);
 
   useEffect(() => {
     const nav = railNavRef.current;
@@ -694,9 +687,9 @@ export function CaseStudyReader({
             if (menuOpen) setMenuOpen(false);
             if (widthMenuOpen) setWidthMenuOpen(false);
           }}
-          className="reader-scroll relative flex-1 overflow-x-hidden overflow-y-auto overscroll-x-none bg-[#090b0a]"
+          className="reader-scroll relative flex-1 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-x-none bg-[#090b0a] [scrollbar-gutter:stable]"
         >
-          <div className="min-h-full overflow-x-hidden pb-20">
+          <div className="min-h-full overflow-x-clip pb-20">
             <main
               className="mx-auto transition-[width] duration-300"
               style={{
@@ -753,7 +746,7 @@ export function CaseStudyReader({
         {/* Right Floating Glass Quick-Nav Pill */}
         <nav
           aria-label="章节快速跳转与阅读控制"
-          className="fixed right-3 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-1 rounded-full border border-white/16 bg-[#0d110f]/80 px-1.5 py-2 shadow-[0_12px_36px_rgba(0,0,0,0.45)] backdrop-blur-xl max-md:bottom-4 max-md:left-1/2 max-md:right-auto max-md:top-auto max-md:-translate-x-1/2 max-md:translate-y-0 max-md:flex-row max-md:px-2.5 max-md:py-1.5"
+          className="tools-side fixed right-3 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-1 rounded-full border border-white/16 bg-[#0d110f]/80 px-1.5 py-2 shadow-[0_12px_36px_rgba(0,0,0,0.45)] backdrop-blur-xl max-md:bottom-4 max-md:left-1/2 max-md:right-auto max-md:top-auto max-md:-translate-x-1/2 max-md:translate-y-0 max-md:flex-row max-md:px-2.5 max-md:py-1.5"
         >
           {project.groups.map((grp) => {
             if (!grp.firstSlideId) return null;

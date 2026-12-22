@@ -1,0 +1,31 @@
+.decal img{width:100%;pointer-events:none;user-select:none}
+.decal.animal{width:17cqw;left:85%;top:19%}
+.decal.fresh{width:12cqw;left:84%;top:calc(19% - 10cqw)}
+.decal.spark{width:5.7cqw;left:94%;top:calc(19% - 6cqw)}
+.decal.mono{width:11cqw;left:14%;top:80%}
+.decal.happy{width:6.6cqw;left:19.8%;top:calc(80% - 4.3cqw)}
+.decal.fig{width:5.3cqw;left:22%;top:calc(80% + 3.5cqw)}
+.check-in .brought .lanyard{display:none}
+@media(min-width:660px){.check-in .brought{height:min(65vh,46vw)}}
+@media(max-width:659px) and (orientation:portrait){
+.check-in .brought{height:min(40vh,72vw)}
+.decal.animal{width:22cqw;left:83%;top:13%}
+.decal.fresh{width:17cqw;left:81%;top:calc(13% - 13cqw)}
+.decal.spark{width:8cqw;left:94%;top:calc(13% - 8cqw)}
+.decal.mono{width:16cqw;left:69%;top:73%}
+.decal.happy{width:10cqw;left:78%;top:calc(73% - 6cqw)}
+.decal.fig{width:9cqw;left:81%;top:calc(73% + 5cqw)}
+}
+@media(max-aspect-ratio:1/1) and (max-width:659px){.decal.animal{left:15%}.decal.fresh{left:16%}.decal.spark{left:27%}}
+.charm{aspect-ratio:1086/1448}
+.charm .lucite{opacity:.72}
+.charm .coin{isolation:isolate}
+.charm .clipper .north,.charm .clipper .coin,.charm .clipper .webbing{filter:drop-shadow(-5px 9px 6px #0004)}
+@media(min-aspect-ratio:1101/1000) and (min-width:841px){.wall-grid .wall-right{translate:calc(var(--span)*.045) 0}}
+@media(min-aspect-ratio:1101/1000) and (min-width:841px){
+ .wall-grid .wall-right{min-width:0;translate:calc(var(--span)*.056) 0}
+ .wall-grid .wall-right .charm{flex-shrink:0}
+}
+.charm .clipper .coin{filter:none}
+.charm .lucite{opacity:.55;filter:brightness(1.16)}
+.charm .coin use:last-child{filter:contrast(1.8) brightness(1.25)}

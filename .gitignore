@@ -1,5 +1,6 @@
 node_modules
 dist
+clips
 .DS_Store
 *.local
 tsconfig.tsbuildinfo
