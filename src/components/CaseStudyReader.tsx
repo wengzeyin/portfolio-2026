@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, type MotionValue, useTransform } from 'framer-motion';
 import {
   ArrowLeft,
   ArrowRight,
@@ -21,6 +21,9 @@ interface CaseStudyReaderProps {
   project: PortfolioProject;
   allProjects: PortfolioProject[];
   initialAnchor?: string;
+  stage?: 'staging' | 'crossfading' | 'active';
+  transitionProgress: MotionValue<number>;
+  onFirstSlideReady?: () => void;
   onBack: () => void;
   onSwitchProject: (id: string) => void;
 }
@@ -195,16 +198,46 @@ const InlineSliceVideo = memo(function InlineSliceVideo({
  */
 const CaseSlide = memo(function CaseSlide({
   slide,
+  isTargetSlide,
   motionPaused,
   registerRef,
+  onTargetReady,
   onZoom
 }: {
   slide: ProjectSlide;
+  isTargetSlide: boolean;
   motionPaused: boolean;
   registerRef: (id: string, el: HTMLElement | null) => void;
+  onTargetReady?: () => void;
   onZoom: (slide: ProjectSlide) => void;
 }) {
-  const isInitialSlide = slide.index <= 3;
+  const isInitialSlide = slide.index <= 3 || isTargetSlide;
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const notifiedRef = useRef(false);
+
+  const handleDecodeAndNotify = useCallback(() => {
+    if (!isTargetSlide || notifiedRef.current) return;
+    notifiedRef.current = true;
+    const img = imgRef.current;
+    if (img && typeof img.decode === 'function') {
+      img.decode().catch(() => {}).finally(() => onTargetReady?.());
+    } else {
+      onTargetReady?.();
+    }
+  }, [isTargetSlide, onTargetReady]);
+
+  useEffect(() => {
+    notifiedRef.current = false;
+    if (!isTargetSlide) return;
+    if (!slide.imgSrc) {
+      const id = requestAnimationFrame(() => onTargetReady?.());
+      return () => cancelAnimationFrame(id);
+    }
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      handleDecodeAndNotify();
+    }
+  }, [isTargetSlide, slide.id, slide.imgSrc, handleDecodeAndNotify, onTargetReady]);
 
   return (
     <section
@@ -246,6 +279,7 @@ const CaseSlide = memo(function CaseSlide({
           <>
             {slide.imgSrc && (
               <img
+                ref={isTargetSlide ? imgRef : undefined}
                 src={slide.imgSrc}
                 srcSet={slide.imgSrcSet ?? undefined}
                 sizes="100vw"
@@ -253,6 +287,8 @@ const CaseSlide = memo(function CaseSlide({
                 loading={isInitialSlide ? 'eager' : 'lazy'}
                 decoding="async"
                 fetchPriority={isInitialSlide ? 'high' : 'low'}
+                onLoad={isTargetSlide ? handleDecodeAndNotify : undefined}
+                onError={isTargetSlide ? () => onTargetReady?.() : undefined}
                 className="block h-full w-full object-contain"
               />
             )}
@@ -283,6 +319,9 @@ export function CaseStudyReader({
   project,
   allProjects,
   initialAnchor,
+  stage = 'active',
+  transitionProgress,
+  onFirstSlideReady,
   onBack,
   onSwitchProject
 }: CaseStudyReaderProps) {
@@ -292,6 +331,36 @@ export function CaseStudyReader({
   const progressTextRef = useRef<HTMLSpanElement | null>(null);
   const slideRefs = useRef<Record<string, HTMLElement | null>>({});
   const tileRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const readyNotifiedRef = useRef(false);
+
+  // Single unified opacity driven directly by App's 650ms `transitionProgress`:
+  // - Hero slide + dark canvas start appearing immediately from progress = 0 -> 1 by progress = 0.72
+  // - Chrome (header, left thumbnail directory, right floating nav) enters delayed at progress = 0.23 (~150ms) -> 0.88
+  const readerOpacity = useTransform(transitionProgress, [0, 0.72], [0, 1]);
+  const chromeOpacity = useTransform(transitionProgress, [0.23, 0.88], [0, 1]);
+
+  const notifyFirstSlideReady = useCallback(() => {
+    if (readyNotifiedRef.current) return;
+    readyNotifiedRef.current = true;
+    onFirstSlideReady?.();
+  }, [onFirstSlideReady]);
+
+  // Safety fallback so a slow/offline image never stalls the crossfade gate
+  useEffect(() => {
+    readyNotifiedRef.current = false;
+    if (stage !== 'staging') return;
+    const fallback = window.setTimeout(() => {
+      notifyFirstSlideReady();
+    }, 3200);
+    return () => clearTimeout(fallback);
+  }, [project.id, initialAnchor, stage, notifyFirstSlideReady]);
+
+  const targetSlideId = useMemo(() => {
+    if (initialAnchor && project.slides.some((s) => s.id === initialAnchor)) {
+      return initialAnchor;
+    }
+    return project.slides[0]?.id ?? '';
+  }, [project.slides, initialAnchor]);
 
   const [railOpen, setRailOpen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth > 900 : true
@@ -303,6 +372,24 @@ export function CaseStudyReader({
   const activeSlideIdRef = useRef(activeSlideId);
   activeSlideIdRef.current = activeSlideId;
   const [zoomedSlide, setZoomedSlide] = useState<ProjectSlide | null>(null);
+  // Mount first 6 slides immediately on frame 1 so entry is 60fps; mount remaining slides right after first paint!
+  const [fullSlidesReady, setFullSlidesReady] = useState(() => Boolean(initialAnchor) || project.slides.length <= 6);
+
+  useEffect(() => {
+    if (initialAnchor || project.slides.length <= 6) {
+      setFullSlidesReady(true);
+      return;
+    }
+    setFullSlidesReady(false);
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => setFullSlidesReady(true));
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
+  }, [project.id, project.slides.length, initialAnchor]);
   const [pageWidthPct, setPageWidthPct] = useState<number | null>(() => {
     try {
       const saved = Number(localStorage.getItem('1yin-width-v2'));
@@ -440,6 +527,7 @@ export function CaseStudyReader({
   }, [activeSlideId]);
 
   useEffect(() => {
+    if (stage !== 'active') return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (zoomedSlide) setZoomedSlide(null);
@@ -450,7 +538,7 @@ export function CaseStudyReader({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [zoomedSlide, menuOpen, widthMenuOpen, onBack]);
+  }, [stage, zoomedSlide, menuOpen, widthMenuOpen, onBack]);
 
   const scrollToSlide = (slideId: string) => {
     const wrapper = scrollWrapRef.current;
@@ -467,16 +555,23 @@ export function CaseStudyReader({
 
   const formatNum = (n: number) => String(n).padStart(2, '0');
 
+  const isStaging = stage === 'staging';
+
   return (
     <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
+      style={{ opacity: readerOpacity }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.16 }}
-      className="fixed inset-0 z-50 flex flex-col bg-[#090b0a] text-white"
+      transition={{ duration: 0.2 }}
+      aria-hidden={isStaging || undefined}
+      className={`fixed inset-0 z-50 flex flex-col bg-[#090b0a] text-white will-change-[opacity] ${
+        stage !== 'active' ? 'pointer-events-none' : ''
+      }`}
     >
-      {/* Top Bar */}
-      <header className="relative z-30 flex h-[54px] shrink-0 items-center justify-between border-b border-white/10 bg-[#111312]/95 px-4 backdrop-blur-xl sm:px-6">
+      {/* Top Bar (delayed fade-in from progress 0.23 ≈ 150ms on the same MotionValue timeline) */}
+      <motion.header
+        style={{ opacity: chromeOpacity }}
+        className="relative z-30 flex h-[54px] shrink-0 items-center justify-between border-b border-white/10 bg-[#111312]/95 px-4 backdrop-blur-xl will-change-[opacity] sm:px-6"
+      >
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -591,7 +686,7 @@ export function CaseStudyReader({
             }}
           />
         </div>
-      </header>
+      </motion.header>
 
       {/* Main Reader Area */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
@@ -602,10 +697,11 @@ export function CaseStudyReader({
           />
         )}
 
-        {/* Left Collapsible Thumbnail Rail */}
-        <aside
+        {/* Left Collapsible Thumbnail Rail (delayed fade-in on the same MotionValue timeline) */}
+        <motion.aside
+          style={{ opacity: chromeOpacity }}
           aria-label="页面缩略图导航"
-          className={`z-30 flex h-full shrink-0 flex-col border-r border-white/8 bg-[#101312] transition-all duration-300 max-md:fixed max-md:bottom-0 max-md:left-0 max-md:top-[54px] ${
+          className={`z-30 flex h-full shrink-0 flex-col border-r border-white/8 bg-[#101312] transition-all duration-300 will-change-[opacity] max-md:fixed max-md:bottom-0 max-md:left-0 max-md:top-[54px] ${
             railOpen ? 'w-[154px] translate-x-0' : 'w-0 -translate-x-full overflow-hidden border-r-0'
           }`}
         >
@@ -678,9 +774,9 @@ export function CaseStudyReader({
               );
             })}
           </nav>
-        </aside>
+        </motion.aside>
 
-        {/* Scrollable Case-Study Canvas (Locked Strictly Vertical — Zero Horizontal Wobble!) */}
+        {/* Scrollable Case-Study Canvas (Unscaled original size, pure opacity 0 -> 1 crossfade!) */}
         <div
           ref={scrollWrapRef}
           onClick={() => {
@@ -696,12 +792,14 @@ export function CaseStudyReader({
                 width: pageWidthPct ? `${pageWidthPct}%` : 'min(100%, 150vh, 1920px)'
               }}
             >
-              {project.slides.map((slide) => (
+              {(fullSlidesReady ? project.slides : project.slides.slice(0, 6)).map((slide) => (
                 <CaseSlide
                   key={slide.id}
                   slide={slide}
+                  isTargetSlide={slide.id === targetSlideId}
                   motionPaused={motionPaused}
                   registerRef={registerSlideRef}
+                  onTargetReady={notifyFirstSlideReady}
                   onZoom={setZoomedSlide}
                 />
               ))}
@@ -743,10 +841,11 @@ export function CaseStudyReader({
           </div>
         </div>
 
-        {/* Right Floating Glass Quick-Nav Pill */}
-        <nav
+        {/* Right Floating Glass Quick-Nav Pill (delayed fade-in on the same MotionValue timeline) */}
+        <motion.nav
+          style={{ opacity: chromeOpacity }}
           aria-label="章节快速跳转与阅读控制"
-          className="tools-side fixed right-3 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-1 rounded-full border border-white/16 bg-[#0d110f]/80 px-1.5 py-2 shadow-[0_12px_36px_rgba(0,0,0,0.45)] backdrop-blur-xl max-md:bottom-4 max-md:left-1/2 max-md:right-auto max-md:top-auto max-md:-translate-x-1/2 max-md:translate-y-0 max-md:flex-row max-md:px-2.5 max-md:py-1.5"
+          className="tools-side fixed right-3 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-1 rounded-full border border-white/16 bg-[#0d110f]/80 px-1.5 py-2 shadow-[0_12px_36px_rgba(0,0,0,0.45)] backdrop-blur-xl will-change-[opacity] max-md:bottom-4 max-md:left-1/2 max-md:right-auto max-md:top-auto max-md:-translate-x-1/2 max-md:translate-y-0 max-md:flex-row max-md:px-2.5 max-md:py-1.5"
         >
           {project.groups.map((grp) => {
             if (!grp.firstSlideId) return null;
@@ -809,7 +908,7 @@ export function CaseStudyReader({
           >
             <ArrowUp className="h-4 w-4" />
           </button>
-        </nav>
+        </motion.nav>
 
         {/* Width Adjustment Popover */}
         <AnimatePresence>

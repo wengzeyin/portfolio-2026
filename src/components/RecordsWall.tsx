@@ -2,7 +2,7 @@ import {wallBadge} from './Badge'
 import { RailLight } from './RailLight';
 import {Charm} from './Charm';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, LayoutGroup, motion, useMotionValue, useSpring } from 'framer-motion';
+import { AnimatePresence, LayoutGroup, motion, type MotionValue, useMotionValue, useSpring } from 'framer-motion';
 import { ArrowUpRight, RotateCcw } from 'lucide-react';
 import { VINYL_RECORDS, type VinylRecord } from '../data/records';
 import { PROJECTS } from '../data/projects';
@@ -14,6 +14,11 @@ interface RecordsWallProps {
   isNight: boolean;
   onToggleNight: () => void;
   onOpenProject: (projectId: string, anchor?: string) => void;
+  onPrepareProject: (projectId: string, anchor?: string) => void;
+  onStartCrossfade: (projectId: string, anchor?: string) => void;
+  onCancelCrossfade: () => void;
+  readerReady: boolean;
+  transitionProgress: MotionValue<number>;
   onOpenAbout: () => void;
 }
 
@@ -335,6 +340,11 @@ export function RecordsWall({
   isNight,
   onToggleNight,
   onOpenProject,
+  onPrepareProject,
+  onStartCrossfade,
+  onCancelCrossfade,
+  readerReady,
+  transitionProgress,
   onOpenAbout
 }: RecordsWallProps) {
   const [activeRecord, setActiveRecord] = useState<VinylRecord>(lastSelection);
@@ -585,6 +595,11 @@ export function RecordsWall({
           record={focusedRecord}
           onClose={closeAlbum}
           onOpenProject={onOpenProject}
+          onPrepareProject={onPrepareProject}
+          onStartCrossfade={onStartCrossfade}
+          onCancelCrossfade={onCancelCrossfade}
+          readerReady={readerReady}
+          transitionProgress={transitionProgress}
         />
       </div>
     </LayoutGroup>

@@ -197,6 +197,58 @@ class SoundEngine {
     src.connect(filter).connect(gain).connect(ctx.destination);
     src.start(now);
   }
+
+  /** Delicate analog turntable stylus drop: subtle cartridge thump + brief vinyl groove warmth */
+  playNeedleDrop() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // 1. Soft low-mid cartridge touch thump
+    const thump = ctx.createOscillator();
+    const thumpGain = ctx.createGain();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(118, now);
+    thump.frequency.exponentialRampToValueAtTime(42, now + 0.055);
+    thumpGain.gain.setValueAtTime(0.095, now);
+    thumpGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.065);
+    thump.connect(thumpGain).connect(ctx.destination);
+    thump.start(now);
+    thump.stop(now + 0.07);
+
+    // 2. Tiny crisp diamond-tip contact click
+    const click = ctx.createOscillator();
+    const clickGain = ctx.createGain();
+    click.type = 'triangle';
+    click.frequency.setValueAtTime(2450, now);
+    click.frequency.exponentialRampToValueAtTime(860, now + 0.016);
+    clickGain.gain.setValueAtTime(0.038, now);
+    clickGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.02);
+    click.connect(clickGain).connect(ctx.destination);
+    click.start(now);
+    click.stop(now + 0.024);
+
+    // 3. Brief warm analog groove crackle shimmer
+    const dur = 0.24;
+    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      const env = Math.min(1, i / (data.length * 0.12)) * (1 - i / data.length);
+      const pop = Math.random() > 0.991 ? (Math.random() * 2 - 1) * 0.85 : (Math.random() * 2 - 1) * 0.09;
+      data[i] = pop * env;
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(2100, now + 0.015);
+    filter.Q.setValueAtTime(0.9, now + 0.015);
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(0.048, now + 0.015);
+    noiseGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.015 + dur);
+    noise.connect(filter).connect(noiseGain).connect(ctx.destination);
+    noise.start(now + 0.015);
+  }
 }
 
 export const soundEngine = new SoundEngine();
