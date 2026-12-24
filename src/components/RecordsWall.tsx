@@ -353,8 +353,11 @@ export function RecordsWall({
   const [browsing,setBrowsing]=useState(false);
   const [picking,setPicking]=useState(-1);
   const delayed=useRef<number[]>([]);
+  const wallCenterRef = useRef<HTMLDivElement | null>(null);
+  const pointerRafRef = useRef(0);
+  const pointerStateRef = useRef<{ x: number; tile: HTMLElement | null }>({ x: 0, tile: null });
   const cancel=useCallback(()=>{delayed.current.forEach(clearTimeout); delayed.current=[];setPicking(-1)},[]);
-  useEffect(()=>()=>delayed.current.forEach(clearTimeout),[]);
+  useEffect(()=>()=>{delayed.current.forEach(clearTimeout);cancelAnimationFrame(pointerRafRef.current)},[]);
   useEffect(()=>{lastSelection=activeRecord},[activeRecord]);
   const pick=()=>{
     if(delayed.current.length||focusedRecord)return;setBrowsing(false);
@@ -456,11 +459,23 @@ export function RecordsWall({
       <div
         data-gallery="" data-browsing={browsing||undefined} data-dark={isNight||undefined}
         onPointerMove={e=>{
-         if(e.pointerType!=='mouse')return;
-         e.currentTarget.style.setProperty('--mx',(100*e.clientX/innerWidth)+'%');
-         e.currentTarget.style.setProperty('--sheen', (34+32*e.clientX/innerWidth)+'%');
-         const tile=(e.target as HTMLElement).closest<HTMLElement>('.jacket-unit');
-         if(tile){ const rect=tile.getBoundingClientRect();tile.style.setProperty('--spot',100*(e.clientX-rect.left)/rect.width+'%') }
+         if(e.pointerType!=='mouse'||doorMounted||focusedRecord)return;
+         pointerStateRef.current.x = e.clientX;
+         pointerStateRef.current.tile = (e.target as HTMLElement).closest<HTMLElement>('.jacket-unit');
+         if(pointerRafRef.current) return;
+         pointerRafRef.current = requestAnimationFrame(() => {
+           pointerRafRef.current = 0;
+           const { x, tile } = pointerStateRef.current;
+           const pct = (100 * x) / innerWidth;
+           if (wallCenterRef.current) {
+             wallCenterRef.current.style.setProperty('--mx', pct + '%');
+             wallCenterRef.current.style.setProperty('--sheen', (34 + 0.32 * pct) + '%');
+           }
+           if (tile) {
+             const rect = tile.getBoundingClientRect();
+             tile.style.setProperty('--spot', (100 * (x - rect.left)) / rect.width + '%');
+           }
+         });
         }} data-entrance={doorMounted || undefined} className="relative flex min-h-[100svh] flex-col justify-between overflow-x-hidden transition-colors duration-700"
         style={{
           backgroundColor: isNight ? '#111622' : '#e5e5e3',
@@ -520,7 +535,7 @@ export function RecordsWall({
             </div>
 
             {/* Center Column: Full-Width CNC Lamp (100% Shelf-Aligned at 90% scale!) + 2-Tier Square Vinyl Rack */}
-            <div className="wall-center flex w-full flex-col">
+            <div ref={wallCenterRef} className="wall-center flex w-full flex-col">
               <RailLight
                 isNight={isNight}
                 onToggle={handleToggleLamp}
