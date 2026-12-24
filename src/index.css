@@ -56,6 +56,23 @@
 }
 
 /* Dark reader thin scrollbar */
+/* The fixed case reader owns scrolling. Extension widgets can otherwise
+   create a second viewport scrollbar when the wall unmounts. */
+html:has(#root .reader-scroll),
+body:has(#root .reader-scroll) {
+  height: 100% !important;
+  overflow: hidden !important;
+  scrollbar-gutter: auto !important;
+  overscroll-behavior: none;
+}
+
+#root .reader-scroll {
+  min-width: 0;
+  min-height: 0;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
 .reader-scroll::-webkit-scrollbar {
   width: 6px;
   height: 6px;
