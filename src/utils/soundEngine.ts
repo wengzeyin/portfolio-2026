@@ -251,4 +251,17 @@ class SoundEngine {
   }
 }
 
-export const soundEngine = new SoundEngine();
+// Optional sound must never interrupt a gesture or prevent navigation timers.
+export const soundEngine = new Proxy(new SoundEngine(), {
+  get(engine, key) {
+    const method = Reflect.get(engine, key);
+    if (typeof method !== 'function') return method;
+    return (...args: unknown[]) => {
+      try { return Reflect.apply(method, engine, args); }
+      catch (error) {
+        engine.enabled = false;
+        console.warn('Audio unavailable, continuing silently', error);
+      }
+    };
+  }
+});
