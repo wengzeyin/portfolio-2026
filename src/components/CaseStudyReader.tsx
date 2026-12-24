@@ -199,6 +199,7 @@ const InlineSliceVideo = memo(function InlineSliceVideo({
 const CaseSlide = memo(function CaseSlide({
   slide,
   isTargetSlide,
+  readerActive,
   motionPaused,
   registerRef,
   onTargetReady,
@@ -206,14 +207,45 @@ const CaseSlide = memo(function CaseSlide({
 }: {
   slide: ProjectSlide;
   isTargetSlide: boolean;
+  readerActive: boolean;
   motionPaused: boolean;
   registerRef: (id: string, el: HTMLElement | null) => void;
   onTargetReady?: () => void;
   onZoom: (slide: ProjectSlide) => void;
 }) {
-  const isInitialSlide = slide.index <= 3 || isTargetSlide;
+  const sectionRef = useRef<HTMLElement | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const notifiedRef = useRef(false);
+  // During vinyl spin & crossfade (readerActive === false), ONLY mount/decode the 1 target hero slide!
+  // Once active, mount nearby slides via IntersectionObserver so Chrome never decodes 20x 4K bitmaps (450MB) at once!
+  const [nearViewport, setNearViewport] = useState(() => isTargetSlide || slide.index <= 2);
+
+  useEffect(() => {
+    if (isTargetSlide) {
+      setNearViewport(true);
+      return;
+    }
+    if (!readerActive) return;
+    if (slide.index <= 2) {
+      setNearViewport(true);
+      return;
+    }
+    const el = sectionRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setNearViewport(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: '1200px 0px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [isTargetSlide, readerActive, slide.index]);
+
+  const shouldRenderMedia = isTargetSlide || (readerActive && nearViewport);
 
   const handleDecodeAndNotify = useCallback(() => {
     if (!isTargetSlide || notifiedRef.current) return;
@@ -242,7 +274,10 @@ const CaseSlide = memo(function CaseSlide({
   return (
     <section
       data-slide-id={slide.id}
-      ref={(el) => registerRef(slide.id, el)}
+      ref={(el) => {
+        sectionRef.current = el;
+        registerRef(slide.id, el);
+      }}
       className="relative w-full"
     >
       <div
@@ -251,7 +286,15 @@ const CaseSlide = memo(function CaseSlide({
         }}
         className="group relative w-full bg-[#0e1110]"
       >
-        {slide.compositeSlices ? (
+        {!shouldRenderMedia ? (
+          slide.compositeSlices ? (
+            <div className="flex w-full flex-col">
+              {slide.compositeSlices.map((slice, idx) => (
+                <div key={idx} style={{ aspectRatio: slice.aspectRatio }} className="w-full" />
+              ))}
+            </div>
+          ) : null
+        ) : slide.compositeSlices ? (
           <div className="flex w-full flex-col">
             {slide.compositeSlices.map((slice, idx) => (
               <div key={idx} style={{ aspectRatio: slice.aspectRatio }} className="w-full">
@@ -282,11 +325,11 @@ const CaseSlide = memo(function CaseSlide({
                 ref={isTargetSlide ? imgRef : undefined}
                 src={slide.imgSrc}
                 srcSet={slide.imgSrcSet ?? undefined}
-                sizes="100vw"
+                sizes="(max-width: 1280px) 100vw, 1440px"
                 alt={slide.title}
-                loading={isInitialSlide ? 'eager' : 'lazy'}
+                loading={isTargetSlide || slide.index <= 2 ? 'eager' : 'lazy'}
                 decoding="async"
-                fetchPriority={isInitialSlide ? 'high' : 'low'}
+                fetchPriority={isTargetSlide ? 'high' : 'low'}
                 onLoad={isTargetSlide ? handleDecodeAndNotify : undefined}
                 onError={isTargetSlide ? () => onTargetReady?.() : undefined}
                 className="block h-full w-full object-contain"
@@ -734,15 +777,17 @@ export function CaseStudyReader({
                         outlineOffset: isCurrent ? '2px' : '0px'
                       }}
                     >
-                      <img
-                        src={slide.thumb}
-                        alt={slide.label}
-                        loading="lazy"
-                        decoding="async"
-                        className={`h-full w-full object-cover object-top transition-opacity duration-200 ${
-                          isCurrent ? 'opacity-100' : 'opacity-65 group-hover:opacity-95'
-                        }`}
-                      />
+                      {stage === 'active' || idx < 6 ? (
+                        <img
+                          src={slide.thumb}
+                          alt={slide.label}
+                          loading="lazy"
+                          decoding="async"
+                          className={`h-full w-full object-cover object-top transition-opacity duration-200 ${
+                            isCurrent ? 'opacity-100' : 'opacity-65 group-hover:opacity-95'
+                          }`}
+                        />
+                      ) : null}
                     </div>
                     <div
                       className="mt-1.5 truncate text-center text-[11px] transition-colors"
@@ -781,6 +826,7 @@ export function CaseStudyReader({
                   key={slide.id}
                   slide={slide}
                   isTargetSlide={slide.id === targetSlideId}
+                  readerActive={stage === 'active'}
                   motionPaused={motionPaused}
                   registerRef={registerSlideRef}
                   onTargetReady={notifyFirstSlideReady}

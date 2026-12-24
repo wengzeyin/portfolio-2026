@@ -32,23 +32,14 @@ function prefetchProjectTopSlides(projectId: string) {
   if (prefetchedProjects.has(projectId)) return;
   prefetchedProjects.add(projectId);
   const proj = PROJECTS.find((p) => p.id === projectId);
-  if (!proj) return;
-  proj.slides.slice(0, 5).forEach((s) => {
-    if (s.imgSrc) {
-      const img = new Image();
-      img.decoding = 'async';
-      img.sizes = '100vw';
-      if (s.imgSrcSet) img.srcset = s.imgSrcSet;
-      img.src = s.imgSrc;
-    }
-  });
-  proj.slides.slice(0, 10).forEach((s) => {
-    if (s.thumb) {
-      const t = new Image();
-      t.decoding = 'async';
-      t.src = s.thumb;
-    }
-  });
+  const hero = proj?.slides[0];
+  if (!hero?.imgSrc) return;
+  // Prefetch ONLY the single hero slide (avoids 30+ 4K bitmap decode storm when hovering across all 6 albums!)
+  const img = new Image();
+  img.decoding = 'async';
+  img.sizes = '(max-width: 1280px) 100vw, 1440px';
+  if (hero.imgSrcSet) img.srcset = hero.imgSrcSet;
+  img.src = hero.imgSrc;
 }
 
 /**
