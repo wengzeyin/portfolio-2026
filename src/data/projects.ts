@@ -47,4 +47,10 @@ export interface PortfolioProject {
   slides: ProjectSlide[];
 }
 
-export const PROJECTS: PortfolioProject[] = rawProjects as PortfolioProject[];
+declare const __RAIL_FIRST__: Record<string, string>;
+const firstThumbs = __RAIL_FIRST__;
+export const PROJECTS: PortfolioProject[] = (rawProjects as PortfolioProject[]).map(project => ({
+  ...project, slides: project.slides.map(slide => ({
+    ...slide, thumb: firstThumbs[slide.thumb] ?? slide.thumb
+  }))
+}));

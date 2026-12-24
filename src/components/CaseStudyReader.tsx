@@ -196,8 +196,50 @@ const InlineSliceVideo = memo(function InlineSliceVideo({
  * - Shows tiny thumb instantly as background placeholder while full WebP decodes async
  * - Zero extra text inserted over or between slides
  */
+const RailThumbImg = memo(function RailThumbImg({
+  src,
+  eager,
+  cropEdge,
+  isCurrent
+}: {
+  src: string;
+  eager: boolean;
+  cropEdge: boolean;
+  isCurrent: boolean;
+}) {
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const [visible, setVisible] = useState(() => src.startsWith('data:'));
+
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      setVisible(true);
+    }
+  }, [src]);
+
+  return (
+    <img
+      ref={imgRef}
+      src={src}
+      alt=""
+      loading={eager ? 'eager' : 'lazy'}
+      decoding="async"
+      style={{
+        transform: cropEdge ? 'scale(1.045)' : undefined,
+        visibility: visible ? 'visible' : 'hidden'
+      }}
+      onLoad={() => setVisible(true)}
+      onError={() => setVisible(false)}
+      className={`absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-200 ${
+        isCurrent ? 'opacity-100' : 'opacity-65 group-hover:opacity-95'
+      }`}
+    />
+  );
+});
+
 const CaseSlide = memo(function CaseSlide({
   slide,
+  active,
   isTargetSlide,
   motionPaused,
   registerRef,
@@ -205,13 +247,28 @@ const CaseSlide = memo(function CaseSlide({
   onZoom
 }: {
   slide: ProjectSlide;
+  active: boolean;
   isTargetSlide: boolean;
   motionPaused: boolean;
   registerRef: (id: string, el: HTMLElement | null) => void;
   onTargetReady?: () => void;
   onZoom: (slide: ProjectSlide) => void;
 }) {
-  const isInitialSlide = slide.index <= 3 || isTargetSlide;
+  const section = useRef<HTMLElement | null>(null);
+  const [near, setNear] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!active || isTargetSlide || !section.current) return;
+    if (!window.IntersectionObserver) { setNear(true); return; }
+    const io = new IntersectionObserver(([entry]) => setNear(entry.isIntersecting),
+      { root: section.current.closest('.reader-scroll'), rootMargin: '950px 0px' });
+    io.observe(section.current);
+    return () => io.disconnect();
+  }, [active, isTargetSlide]);
+  const showOriginal = isTargetSlide || (active && near);
+  useEffect(() => {
+    if (!showOriginal) setFailed(false);
+  }, [showOriginal, slide.id]);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const notifiedRef = useRef(false);
 
@@ -242,12 +299,13 @@ const CaseSlide = memo(function CaseSlide({
   return (
     <section
       data-slide-id={slide.id}
-      ref={(el) => registerRef(slide.id, el)}
+      ref={(el) => { section.current = el; registerRef(slide.id, el); }}
       className="relative w-full"
     >
       <div
         style={{
-          aspectRatio: slide.compositeSlices ? undefined : slide.aspectRatio
+          aspectRatio: slide.compositeSlices ? undefined : slide.aspectRatio,
+          background: showOriginal && slide.thumb ? 'center / contain no-repeat url("' + slide.thumb + '")' : undefined
         }}
         className="group relative w-full bg-[#0e1110]"
       >
@@ -280,15 +338,14 @@ const CaseSlide = memo(function CaseSlide({
             {slide.imgSrc && (
               <img
                 ref={isTargetSlide ? imgRef : undefined}
-                src={slide.imgSrc}
-                srcSet={slide.imgSrcSet ?? undefined}
-                sizes="100vw"
+                src={showOriginal ? (failed ? slide.thumb : slide.imgSrc) : undefined}
                 alt={slide.title}
-                loading={isInitialSlide ? 'eager' : 'lazy'}
+                style={{visibility: showOriginal ? 'visible' : 'hidden'}}
+                loading={showOriginal ? 'eager' : 'lazy'}
                 decoding="async"
-                fetchPriority={isInitialSlide ? 'high' : 'low'}
+                fetchPriority={isTargetSlide ? 'high' : 'low'}
                 onLoad={isTargetSlide ? handleDecodeAndNotify : undefined}
-                onError={isTargetSlide ? () => onTargetReady?.() : undefined}
+                onError={() => { setFailed(true); if (isTargetSlide) onTargetReady?.(); }}
                 className="block h-full w-full object-contain"
               />
             )}
@@ -345,13 +402,13 @@ export function CaseStudyReader({
     onFirstSlideReady?.();
   }, [onFirstSlideReady]);
 
-  // Safety fallback so a slow/offline image never stalls the crossfade gate
+  // Safety fallback so a slow/offline image never stalls the crossfade gate beyond the ~1.8s vinyl glide
   useEffect(() => {
     readyNotifiedRef.current = false;
     if (stage !== 'staging') return;
     const fallback = window.setTimeout(() => {
       notifyFirstSlideReady();
-    }, 3200);
+    }, 1950);
     return () => clearTimeout(fallback);
   }, [project.id, initialAnchor, stage, notifyFirstSlideReady]);
 
@@ -372,24 +429,6 @@ export function CaseStudyReader({
   const activeSlideIdRef = useRef(activeSlideId);
   activeSlideIdRef.current = activeSlideId;
   const [zoomedSlide, setZoomedSlide] = useState<ProjectSlide | null>(null);
-  // Mount first 6 slides immediately on frame 1 so entry is 60fps; mount remaining slides right after first paint!
-  const [fullSlidesReady, setFullSlidesReady] = useState(() => Boolean(initialAnchor) || project.slides.length <= 6);
-
-  useEffect(() => {
-    if (initialAnchor || project.slides.length <= 6) {
-      setFullSlidesReady(true);
-      return;
-    }
-    setFullSlidesReady(false);
-    let raf2 = 0;
-    const raf1 = requestAnimationFrame(() => {
-      raf2 = requestAnimationFrame(() => setFullSlidesReady(true));
-    });
-    return () => {
-      cancelAnimationFrame(raf1);
-      cancelAnimationFrame(raf2);
-    };
-  }, [project.id, project.slides.length, initialAnchor]);
   const [pageWidthPct, setPageWidthPct] = useState<number | null>(() => {
     try {
       const saved = Number(localStorage.getItem('1yin-width-v2'));
@@ -570,7 +609,7 @@ export function CaseStudyReader({
       {/* Top Bar (delayed fade-in from progress 0.23 ≈ 150ms on the same MotionValue timeline) */}
       <motion.header
         style={{ opacity: chromeOpacity }}
-        className="relative z-30 flex h-[54px] shrink-0 items-center justify-between border-b border-white/10 bg-[#111312]/95 px-4 backdrop-blur-xl will-change-[opacity] sm:px-6"
+        className="relative z-30 flex h-[54px] shrink-0 items-center justify-between border-b border-white/10 bg-[#111312]/96 px-4 backdrop-blur-sm will-change-[opacity] sm:px-6"
       >
         <div className="flex items-center gap-3">
           <button
@@ -743,21 +782,20 @@ export function CaseStudyReader({
                     className="group mb-3 block w-full cursor-pointer text-left"
                   >
                     <div
-                      className="overflow-hidden rounded-[6px] bg-[#1e2220] transition-all"
+                      className="relative w-full max-h-[136px] overflow-hidden rounded-[6px] bg-[#1e2220] transition-colors"
                       style={{
+                        aspectRatio: slide.aspectRatio || '16/9',
                         outline: isCurrent
                           ? `2px solid ${project.accent}`
-                          : '1px solid rgba(255,255,255,0.08)',
-                        outlineOffset: isCurrent ? '2px' : '0px'
+                          : 'none',
+                        outlineOffset: '-1px'
                       }}
                     >
-                      <img
+                      <RailThumbImg
                         src={slide.thumb}
-                        alt={slide.label}
-                        loading="lazy"
-                        className={`w-full object-cover transition-opacity duration-200 ${
-                          isCurrent ? 'opacity-100' : 'opacity-65 group-hover:opacity-95'
-                        }`}
+                        eager={idx < 5 || isCurrent}
+                        cropEdge={/^(2\.|3\.02|gold0[45]\.)/.test(slide.imgSrc?.split('/').pop() ?? '')}
+                        isCurrent={isCurrent}
                       />
                     </div>
                     <div
@@ -776,26 +814,27 @@ export function CaseStudyReader({
           </nav>
         </motion.aside>
 
-        {/* Scrollable Case-Study Canvas (Unscaled original size, pure opacity 0 -> 1 crossfade!) */}
+        {/* Scrollable Case-Study Canvas (Permanent scrollbar + overflow-anchor:none = zero wobble across ALL 6 projects!) */}
         <div
           ref={scrollWrapRef}
           onClick={() => {
             if (menuOpen) setMenuOpen(false);
             if (widthMenuOpen) setWidthMenuOpen(false);
           }}
-          className="reader-scroll relative flex-1 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-x-none bg-[#090b0a] [scrollbar-gutter:stable]"
+          className="reader-scroll relative flex-1 touch-pan-y overflow-x-hidden overflow-y-scroll overscroll-x-none bg-[#090b0a] [overflow-anchor:none]"
         >
           <div className="min-h-full overflow-x-clip pb-20">
             <main
-              className="mx-auto transition-[width] duration-300"
+              className={`mx-auto ${widthMenuOpen ? 'transition-[width] duration-200' : ''}`}
               style={{
                 width: pageWidthPct ? `${pageWidthPct}%` : 'min(100%, 150vh, 1920px)'
               }}
             >
-              {(fullSlidesReady ? project.slides : project.slides.slice(0, 6)).map((slide) => (
+              {project.slides.map((slide) => (
                 <CaseSlide
                   key={slide.id}
                   slide={slide}
+                  active={stage === 'active'}
                   isTargetSlide={slide.id === targetSlideId}
                   motionPaused={motionPaused}
                   registerRef={registerSlideRef}
@@ -845,7 +884,7 @@ export function CaseStudyReader({
         <motion.nav
           style={{ opacity: chromeOpacity }}
           aria-label="章节快速跳转与阅读控制"
-          className="tools-side fixed right-3 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-1 rounded-full border border-white/16 bg-[#0d110f]/80 px-1.5 py-2 shadow-[0_12px_36px_rgba(0,0,0,0.45)] backdrop-blur-xl will-change-[opacity] max-md:bottom-4 max-md:left-1/2 max-md:right-auto max-md:top-auto max-md:-translate-x-1/2 max-md:translate-y-0 max-md:flex-row max-md:px-2.5 max-md:py-1.5"
+          className="tools-side fixed right-3 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-1 rounded-full border border-white/16 bg-[#0d110f]/84 px-1.5 py-2 shadow-[0_12px_36px_rgba(0,0,0,0.45)] backdrop-blur-md will-change-[opacity] max-md:bottom-4 max-md:left-1/2 max-md:right-auto max-md:top-auto max-md:-translate-x-1/2 max-md:translate-y-0 max-md:flex-row max-md:px-2.5 max-md:py-1.5"
         >
           {project.groups.map((grp) => {
             if (!grp.firstSlideId) return null;

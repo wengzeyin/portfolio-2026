@@ -220,7 +220,10 @@ export function App() {
     setInitialAnchor(undefined);
     setReaderStage('idle');
     setReaderFirstSlideReady(false);
-  }, [transitionProgress, stopCrossfadeAnim]);
+    if (window.location.hash.startsWith('#work/')) {
+      window.history.replaceState(null, '', `#${activeTab}`);
+    }
+  }, [activeTab, transitionProgress, stopCrossfadeAnim]);
 
   const closeReader = useCallback(() => {
     stopCrossfadeAnim();
