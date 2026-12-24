@@ -345,13 +345,13 @@ export function CaseStudyReader({
     onFirstSlideReady?.();
   }, [onFirstSlideReady]);
 
-  // Safety fallback so a slow/offline image never stalls the crossfade gate beyond the ~1.8s vinyl glide
+  // Safety fallback so a slow/offline image never stalls the crossfade gate
   useEffect(() => {
     readyNotifiedRef.current = false;
     if (stage !== 'staging') return;
     const fallback = window.setTimeout(() => {
       notifyFirstSlideReady();
-    }, 1950);
+    }, 3200);
     return () => clearTimeout(fallback);
   }, [project.id, initialAnchor, stage, notifyFirstSlideReady]);
 
@@ -372,6 +372,24 @@ export function CaseStudyReader({
   const activeSlideIdRef = useRef(activeSlideId);
   activeSlideIdRef.current = activeSlideId;
   const [zoomedSlide, setZoomedSlide] = useState<ProjectSlide | null>(null);
+  // Mount first 6 slides immediately on frame 1 so entry is 60fps; mount remaining slides right after first paint!
+  const [fullSlidesReady, setFullSlidesReady] = useState(() => Boolean(initialAnchor) || project.slides.length <= 6);
+
+  useEffect(() => {
+    if (initialAnchor || project.slides.length <= 6) {
+      setFullSlidesReady(true);
+      return;
+    }
+    setFullSlidesReady(false);
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => setFullSlidesReady(true));
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
+  }, [project.id, project.slides.length, initialAnchor]);
   const [pageWidthPct, setPageWidthPct] = useState<number | null>(() => {
     try {
       const saved = Number(localStorage.getItem('1yin-width-v2'));
@@ -552,7 +570,7 @@ export function CaseStudyReader({
       {/* Top Bar (delayed fade-in from progress 0.23 ≈ 150ms on the same MotionValue timeline) */}
       <motion.header
         style={{ opacity: chromeOpacity }}
-        className="relative z-30 flex h-[54px] shrink-0 items-center justify-between border-b border-white/10 bg-[#111312]/96 px-4 backdrop-blur-sm will-change-[opacity] sm:px-6"
+        className="relative z-30 flex h-[54px] shrink-0 items-center justify-between border-b border-white/10 bg-[#111312]/95 px-4 backdrop-blur-xl will-change-[opacity] sm:px-6"
       >
         <div className="flex items-center gap-3">
           <button
@@ -725,9 +743,8 @@ export function CaseStudyReader({
                     className="group mb-3 block w-full cursor-pointer text-left"
                   >
                     <div
-                      className="max-h-[136px] overflow-hidden rounded-[6px] bg-[#1e2220] transition-all"
+                      className="overflow-hidden rounded-[6px] bg-[#1e2220] transition-all"
                       style={{
-                        aspectRatio: slide.aspectRatio || '16/9',
                         outline: isCurrent
                           ? `2px solid ${project.accent}`
                           : '1px solid rgba(255,255,255,0.08)',
@@ -738,8 +755,7 @@ export function CaseStudyReader({
                         src={slide.thumb}
                         alt={slide.label}
                         loading="lazy"
-                        decoding="async"
-                        className={`h-full w-full object-cover object-top transition-opacity duration-200 ${
+                        className={`w-full object-cover transition-opacity duration-200 ${
                           isCurrent ? 'opacity-100' : 'opacity-65 group-hover:opacity-95'
                         }`}
                       />
@@ -760,23 +776,23 @@ export function CaseStudyReader({
           </nav>
         </motion.aside>
 
-        {/* Scrollable Case-Study Canvas (Permanent scrollbar + overflow-anchor:none = zero wobble across ALL 6 projects!) */}
+        {/* Scrollable Case-Study Canvas (Unscaled original size, pure opacity 0 -> 1 crossfade!) */}
         <div
           ref={scrollWrapRef}
           onClick={() => {
             if (menuOpen) setMenuOpen(false);
             if (widthMenuOpen) setWidthMenuOpen(false);
           }}
-          className="reader-scroll relative flex-1 touch-pan-y overflow-x-hidden overflow-y-scroll overscroll-x-none bg-[#090b0a] [overflow-anchor:none]"
+          className="reader-scroll relative flex-1 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-x-none bg-[#090b0a] [scrollbar-gutter:stable]"
         >
           <div className="min-h-full overflow-x-clip pb-20">
             <main
-              className={`mx-auto ${widthMenuOpen ? 'transition-[width] duration-200' : ''}`}
+              className="mx-auto transition-[width] duration-300"
               style={{
                 width: pageWidthPct ? `${pageWidthPct}%` : 'min(100%, 150vh, 1920px)'
               }}
             >
-              {project.slides.map((slide) => (
+              {(fullSlidesReady ? project.slides : project.slides.slice(0, 6)).map((slide) => (
                 <CaseSlide
                   key={slide.id}
                   slide={slide}
@@ -829,7 +845,7 @@ export function CaseStudyReader({
         <motion.nav
           style={{ opacity: chromeOpacity }}
           aria-label="章节快速跳转与阅读控制"
-          className="tools-side fixed right-3 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-1 rounded-full border border-white/16 bg-[#0d110f]/84 px-1.5 py-2 shadow-[0_12px_36px_rgba(0,0,0,0.45)] backdrop-blur-md will-change-[opacity] max-md:bottom-4 max-md:left-1/2 max-md:right-auto max-md:top-auto max-md:-translate-x-1/2 max-md:translate-y-0 max-md:flex-row max-md:px-2.5 max-md:py-1.5"
+          className="tools-side fixed right-3 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-1 rounded-full border border-white/16 bg-[#0d110f]/80 px-1.5 py-2 shadow-[0_12px_36px_rgba(0,0,0,0.45)] backdrop-blur-xl will-change-[opacity] max-md:bottom-4 max-md:left-1/2 max-md:right-auto max-md:top-auto max-md:-translate-x-1/2 max-md:translate-y-0 max-md:flex-row max-md:px-2.5 max-md:py-1.5"
         >
           {project.groups.map((grp) => {
             if (!grp.firstSlideId) return null;

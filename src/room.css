@@ -13,7 +13,7 @@
 [data-mast]>div>div>button:last-child svg{width:19px;height:19px}
 [data-gallery]{--span:min(61vw,94svh,1040px);--mx:48%;--metal:linear-gradient(90deg,#56504a,#d2c9bf 8%,#fff9f2 14%,#9c968e 32%,#e2dcd7 48%,#f6f3e9 65%,#827b78 80%,#bfb8b2 97%,#524d45);--chrome:linear-gradient(#48433d,#fdf7f4 15%,#aba59f 37%,#514d48 53%,#302c29 64%,#c2b9ad 91%,#625955);--stud:radial-gradient(circle at 34% 25%,#fff 5%,#eee2d7 16%,#8e857f 36%,#302a27 54%,#191410 62%,#d4cec5 72%,#463f39);--punch:radial-gradient(circle at 34% 26%,#eaf5ff 1%,#669bff 15%,#1d58f7 36%,#072578 68%,#0a1952 80%,#6394ff);--shadow:#21181350}
 [data-gallery][data-dark]{--shadow:#000a;--accent:#84adff;--metal:linear-gradient(90deg,#25242b,#87888e 10%,#faeddc 16%,#6b6260 28%,#aba4a4 54%,#716966 68%,#393639 83%,#aca3a0 92%,#20222a)}
-.window-light{position:fixed;inset:0;pointer-events:none;contain:strict;transform:translateZ(0);background:linear-gradient(125deg,transparent 8%,#fffffeb5 11.4% 18.2%,transparent 20.6%,transparent 20.8%,#fffdf7a0 23% 29.8%,transparent 32.8%,transparent 33.2%,#fffbf25c 35.4%,transparent 39.2%),linear-gradient(30deg,#4c30180e,transparent 45%,#fffcf196 54.5%,transparent 61% 81%,#3b271314);transition:opacity .8s}
+.window-light{position:fixed;inset:-12%;pointer-events:none;filter:blur(19px);background:linear-gradient(125deg,transparent 10%,#fffffebd 10.4% 19%,transparent 19.5% 21%,#fffdf7a8 21.4% 31%,transparent 31.4% 34%,#fffbf263 34% 37%,transparent 37.8%),linear-gradient(30deg,#4c301811,transparent 46%,#fffcf1a1 55%,transparent 56% 82%,#3b271316);transition:opacity .8s}
 [data-dark] .window-light{opacity:0}
 [data-gallery] .grain-overlay{opacity:.062}
 [data-gallery] [data-stage]{padding:clamp(77px,11vh,145px) 0 clamp(78px,11vh,145px);max-width:none;min-height:100svh}

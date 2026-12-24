@@ -11,27 +11,7 @@ import {
 } from 'framer-motion';
 import { ArrowUpRight, Disc3, RotateCw, X } from 'lucide-react';
 import type { VinylRecord } from '../data/records';
-import { PROJECTS } from '../data/projects';
 import { soundEngine } from '../utils/soundEngine';
-
-const warmedHeroIds = new Set<string>();
-function warmProjectHero(projectId: string) {
-  if (warmedHeroIds.has(projectId)) return;
-  warmedHeroIds.add(projectId);
-  const proj = PROJECTS.find((p) => p.id === projectId);
-  if (!proj) return;
-  proj.slides.slice(0, 3).forEach((s) => {
-    if (!s.imgSrc) return;
-    const img = new Image();
-    img.decoding = 'async';
-    img.sizes = '100vw';
-    if (s.imgSrcSet) img.srcset = s.imgSrcSet;
-    img.src = s.imgSrc;
-    if (typeof img.decode === 'function') {
-      img.decode().catch(() => {});
-    }
-  });
-}
 
 interface RecordFocusOverlayProps {
   record: VinylRecord | null;
@@ -63,10 +43,8 @@ export function RecordFocusOverlay({
   const [centering, setCentering] = useState(false);
   const [choreoReady, setChoreoReady] = useState(false);
   const [crossfading, setCrossfading] = useState(false);
-  const launchingRef = useRef(false);
   const pendingLaunch = useRef<{ projectId: string; anchor?: string } | null>(null);
   const launchTimers = useRef<number[]>([]);
-  const idleSpinAnim = useRef<ReturnType<typeof animate> | null>(null);
 
   // Phase-locked to App's single 650ms `transitionProgress` (0 -> 1):
   // - Vinyl stays fully visible during [0, 0.15] while hero slide starts appearing behind it
@@ -93,8 +71,6 @@ export function RecordFocusOverlay({
   const clearLaunchTimers = useCallback(() => {
     launchTimers.current.forEach(clearTimeout);
     launchTimers.current = [];
-    idleSpinAnim.current?.stop();
-    idleSpinAnim.current = null;
   }, []);
 
   const openDisc = (visible: boolean) => {
@@ -130,9 +106,8 @@ export function RecordFocusOverlay({
 
   useEffect(() => {
     clearLaunchTimers();
-    if (pendingLaunch.current || launchingRef.current) {
+    if (pendingLaunch.current) {
       pendingLaunch.current = null;
-      launchingRef.current = false;
       onCancelCrossfade();
     }
     setLaunching(false);
@@ -141,9 +116,6 @@ export function RecordFocusOverlay({
     setCrossfading(false);
 
     if (!record) return;
-    // Start preloading & decoding hero slides the moment the album opens (extra 1–3s head-start over slow CDN!)
-    warmProjectHero(record.id);
-
     setFlipped(false);
     setDiscOut(false);
     turn.jump(0);
@@ -156,9 +128,8 @@ export function RecordFocusOverlay({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         clearLaunchTimers();
-        if (pendingLaunch.current || launchingRef.current) {
+        if (pendingLaunch.current) {
           pendingLaunch.current = null;
-          launchingRef.current = false;
           onCancelCrossfade();
         }
         soundEngine.playShelfThud();
@@ -172,30 +143,12 @@ export function RecordFocusOverlay({
     };
   }, [record, onClose, onCancelCrossfade, normX, normY, turn, out, sleeveOut, clearLaunchTimers]);
 
-  // If slow network hasn't decoded hero yet after vinyl centers, keep it gently rotating so it NEVER looks frozen!
-  useEffect(() => {
-    if (!launching || !choreoReady || readerReady || crossfading) return;
-    idleSpinAnim.current?.stop();
-    const startDeg = turn.get();
-    idleSpinAnim.current = animate(turn, startDeg + 360, {
-      duration: 3.6,
-      ease: 'linear',
-      repeat: Infinity
-    });
-    return () => {
-      idleSpinAnim.current?.stop();
-      idleSpinAnim.current = null;
-    };
-  }, [launching, choreoReady, readerReady, crossfading, turn]);
-
   // Fire the single shared 650ms timeline ONLY once BOTH vinyl centering AND CaseStudyReader hero decode are ready!
   useEffect(() => {
     if (!launching || !choreoReady || !readerReady || crossfading || !pendingLaunch.current) return;
 
     const { projectId, anchor } = pendingLaunch.current;
     pendingLaunch.current = null;
-    idleSpinAnim.current?.stop();
-    idleSpinAnim.current = null;
     setCrossfading(true);
     onStartCrossfade(projectId, anchor);
 
@@ -217,7 +170,6 @@ export function RecordFocusOverlay({
 
       clearLaunchTimers();
       grab.current = null;
-      launchingRef.current = true;
       pendingLaunch.current = { projectId, anchor };
       setLaunching(true);
       setChoreoReady(false);
@@ -270,23 +222,8 @@ export function RecordFocusOverlay({
           setChoreoReady(true);
         }, choreoReadyAt)
       );
-
-      // Hard anti-freeze watchdog: even if an image never decodes on a flaky connection, force crossfade cleanly!
-      launchTimers.current.push(
-        window.setTimeout(() => {
-          if (!pendingLaunch.current) return;
-          const { projectId: pid, anchor: anc } = pendingLaunch.current;
-          pendingLaunch.current = null;
-          idleSpinAnim.current?.stop();
-          idleSpinAnim.current = null;
-          setChoreoReady(true);
-          setCrossfading(true);
-          onStartCrossfade(pid, anc);
-          animate(turn, turn.get() + 72, { duration: 0.68, ease: EASE_EXPO });
-        }, choreoReadyAt + 750)
-      );
     },
-    [launching, clearLaunchTimers, onClose, onOpenProject, onPrepareProject, onStartCrossfade, out, sleeveOut, turn]
+    [launching, clearLaunchTimers, onClose, onOpenProject, onPrepareProject, out, sleeveOut, turn]
   );
 
   const toggleFlip = () => {
@@ -331,7 +268,7 @@ export function RecordFocusOverlay({
             soundEngine.playShelfThud();
             onClose();
           }}
-          className="pointer-events-auto fixed inset-0 z-[45] cursor-default bg-[#090a0d]/85 backdrop-blur-md will-change-[opacity]"
+          className="pointer-events-auto fixed inset-0 z-[45] cursor-default bg-[#090a0d]/82 backdrop-blur-xl"
         />
       )}
 
@@ -424,12 +361,12 @@ export function RecordFocusOverlay({
                     const dx = e.clientX - g.x;
                     const dy = e.clientY - g.y;
                     const distance = Math.hypot(dx, dy);
-                    if (g.walk < 12 && distance >= 12) {
+                    if (g.walk < 4 && distance >= 4) {
                       g.spin = Math.abs(dy) > Math.abs(dx);
                       if (!g.spin) soundEngine.playPaperSlide();
                     }
                     g.walk = Math.max(g.walk, distance);
-                    if (g.walk < 12) return;
+                    if (g.walk < 4) return;
                     const diameter = e.currentTarget.offsetWidth;
                     if (g.spin) {
                       const degrees = ((e.clientY - g.last) * 135) / diameter;
@@ -447,7 +384,7 @@ export function RecordFocusOverlay({
                     const g = grab.current;
                     if (launching || !g || !e.isPrimary) return;
                     grab.current = null;
-                    if (g.walk < 12) {
+                    if (g.walk < 4) {
                       handleVinylClick();
                       return;
                     }
@@ -528,7 +465,7 @@ export function RecordFocusOverlay({
                       if (Math.abs(dx) > 45) {
                         swiped.current = true;
                         toggleFlip();
-                      } else if (!flipped && Math.abs(dx) < 18 && record) {
+                      } else if (!flipped && Math.abs(dx) < 10 && record) {
                         launchProject(record.id, undefined, false);
                       }
                     }
