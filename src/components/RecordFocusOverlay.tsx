@@ -19,17 +19,18 @@ function warmProjectHero(projectId: string) {
   if (warmedHeroIds.has(projectId)) return;
   warmedHeroIds.add(projectId);
   const proj = PROJECTS.find((p) => p.id === projectId);
-  const hero = proj?.slides[0];
-  if (!hero?.imgSrc) return;
-  // Warm ONLY slide 0 so opening an album doesn't flood Chrome GPU memory with 100MB+ RGBA bitmaps
-  const img = new Image();
-  img.decoding = 'async';
-  img.sizes = '(max-width: 1280px) 100vw, 1440px';
-  if (hero.imgSrcSet) img.srcset = hero.imgSrcSet;
-  img.src = hero.imgSrc;
-  if (typeof img.decode === 'function') {
-    img.decode().catch(() => {});
-  }
+  if (!proj) return;
+  proj.slides.slice(0, 3).forEach((s) => {
+    if (!s.imgSrc) return;
+    const img = new Image();
+    img.decoding = 'async';
+    img.sizes = '100vw';
+    if (s.imgSrcSet) img.srcset = s.imgSrcSet;
+    img.src = s.imgSrc;
+    if (typeof img.decode === 'function') {
+      img.decode().catch(() => {});
+    }
+  });
 }
 
 interface RecordFocusOverlayProps {
@@ -330,7 +331,7 @@ export function RecordFocusOverlay({
             soundEngine.playShelfThud();
             onClose();
           }}
-          className="pointer-events-auto fixed inset-0 z-[45] cursor-default bg-[#090a0d]/88 backdrop-blur-[6px] will-change-[opacity]"
+          className="pointer-events-auto fixed inset-0 z-[45] cursor-default bg-[#090a0d]/85 backdrop-blur-md will-change-[opacity]"
         />
       )}
 
